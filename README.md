@@ -1,18 +1,18 @@
 # First Shoot AR
 
-Protótipo de tiro em primeira pessoa para Android com ARCore. A câmera mostra o ambiente real e o jogo sobrepõe a Glock 17 e os drones. A partida é individual, todos contra todos, até cinco eliminações.
+Protótipo de tiro em primeira pessoa para Android com ARCore. A câmera mostra o ambiente real e o jogo sobrepõe a Glock 17, soldados e drones. A partida é individual, todos contra todos, até cinco eliminações.
 
 ## Como jogar
 
 1. Abra a pasta no Unity 6000.4.5f1 com Android Build Support, SDK, NDK e OpenJDK. Abra a cena [Arena](Assets/Arena.unity). O jogo cria a câmera e os demais objetos ao entrar em Play.
 2. No Android compatível com ARCore, permita a câmera. Mantenha o aparelho na horizontal, em área livre e iluminada. Fique parado, com a câmera voltada para um espaço vazio na altura dos olhos ao iniciar. Cada participante pode jogar de um local diferente na mesma rede.
-3. Escolha **Iniciar treino** para enfrentar três bots. Para hospedar, escolha **Só jogadores** ou **Jogadores + bots**. Nos outros aparelhos, informe o IPv4 do anfitrião e toque em **Entrar**. Use uma rede Wi-Fi privada com comunicação entre dispositivos e UDP 38471 disponível. Há oito vagas ao todo, incluindo anfitrião e bots. O modo misto reserva duas para bots.
-4. Gire o aparelho para mirar nos drones. Ciano identifica outros jogadores e coral identifica bots. Toque em **Tiro** para disparar e no contador para recarregar. O carregador tem 17 disparos. A recarga automática leva 1,4 s. Três acertos eliminam um drone com vida cheia. O retorno leva 2,5 s.
+3. Escolha **Jogar contra bots** para enfrentar três bots. Para hospedar, escolha **Só jogadores** ou **Jogadores + bots**. Nos outros aparelhos, informe o IPv4 do anfitrião e toque em **Entrar**. Use uma rede Wi-Fi privada com comunicação entre dispositivos e UDP 38471 disponível. Há oito vagas ao todo, incluindo anfitrião e bots. O modo misto reserva duas para bots.
+4. Gire o aparelho para mirar. Os soldados com identificação coral são bots. Os drones ciano representam outros jogadores. Toque em **Tiro** para disparar e no contador para recarregar. O carregador tem 17 disparos. A recarga automática leva 1,4 s. Três acertos eliminam um adversário com vida cheia. O retorno leva 2,5 s.
 5. No Editor, arraste com o botão direito para mirar, use espaço para disparar e R para recarregar. A simulação usa fundo sólido.
 
 ## O que aparece em cada celular
 
-O anfitrião é P1 e o primeiro convidado é P2. Cada jogador vê sua identificação no canto superior esquerdo e a do adversário sobre o drone. Ao tocar em **Tiro**, o clarão e o recuo são locais. A mira muda para ciano somente após a confirmação do anfitrião.
+O anfitrião é P1 e o primeiro convidado é P2. Cada jogador vê sua identificação no canto superior esquerdo e a do adversário sobre o avatar. Ao tocar em **Tiro**, o clarão e o recuo são locais. A mira muda para ciano somente após a confirmação do anfitrião.
 
 Se P1 acerta P2 com a vida cheia, P1 vê **ACERTO EM P2 −34 • 66 DE VIDA**. P2 vê as bordas vermelhas, **P1 ATINGIU VOCÊ −34** e o contador de vida cai para 66. Os avisos exibem o último impacto de cada tipo. O golpe fatal informa a eliminação nos dois aparelhos. Quem morreu vê o sangue escorrer por 2,5 segundos e ouve uma composição original de 2,25 segundos. Use **MÚSICA ON/OFF** para alternar o áudio de derrota. A eliminação final também exibe a animação antes do placar.
 
@@ -22,7 +22,7 @@ Os dois celulares precisam da mesma versão do jogo. O protocolo binário AFS2 s
 
 O anfitrião calcula acertos, cadência, vida, retorno e resultado. Os clientes enviam direção, deslocamento relativo limitado a 42 cm, comandos e números de sequência. A rede não transmite imagens da câmera. O protocolo UDP não tem autenticação nem criptografia. Use somente em rede confiável. A sala termina quando o anfitrião sai.
 
-Cada jogador vê a arena virtual calibrada pela própria direção inicial. Os drones representam os adversários. Não há âncora física compartilhada, detecção de pessoas, oclusão por paredes reais, pareamento pela internet ou servidor externo. Os bots oscilam e atacam jogadores por probabilidade. Inicie outra partida pelo menu para recalibrar.
+Cada jogador vê a arena virtual calibrada pela própria direção inicial. Os soldados se orientam para a câmera de cada participante. Não há âncora física compartilhada, detecção de pessoas, oclusão por paredes reais, pareamento pela internet ou servidor externo. Os bots se deslocam lateralmente e atacam jogadores por probabilidade. A área de acerto aproxima cabeça, tronco e pernas. Os pés ficam 1,64 m abaixo da posição inicial da câmera, sem detecção do piso. Inicie outra partida pelo menu para recalibrar.
 
 O projeto usa o renderizador integrado e Input Manager legado. A configuração de XR pode ser reaplicada pelo menu **Tools > Arena > Configurar ARCore**. O método de Editor `ImportCheck.Validate` confere a malha e o material e compila os scripts Android em Library/ArenaScripts sem criar APK. A validação em aparelhos físicos deve incluir permissão da câmera, rastreamento, enquadramento e partidas entre dispositivos.
 
@@ -31,3 +31,15 @@ O projeto usa o renderizador integrado e Input Manager legado. A configuração 
 [Glock-17 de rg.royalgaming1 no Meshy](https://www.meshy.ai/pt-BR/posts/019d4448-3c8b-7b72-933a-80dddd856d44), modelo comunitário indicado como CC0 na página em 17/12/2026. Foi reutilizado um modelo existente. A indicação CC0 se refere ao conteúdo do autor e não concede direitos sobre marcas de terceiros.
 
 O [ZIP original](Originals/Meshy_AI_Glock_17_20260331_texture_fbx.zip) tem SHA-256 `AC1C5388770DF3101B5AA260AEC656C02A170A09C944B3C149C8A9BF8ACAD762`. O FBX está em Assets/Resources/Pistol.fbx e os mapas de cor, normal, metal e rugosidade em Assets/Resources/Glock. O importador limita as texturas a 1024 px. A montagem alinha o modelo à câmera e aplica recuo, clarão e movimento de recarga. Os drones e a interface são originais.
+
+## Personagens do modo bots
+
+Os bots 1 e 3 usam o soldado de BAMEN, com tonalidades diferentes. O bot 2 usa o traje de DanlyVostok. O treino inclui os três e o modo misto inclui os dois primeiros. Os personagens usam a mesma pose de mira combinada com animações laterais. A Glock é posicionada na pose de mira com recuo e clarão a cada ataque.
+
+Os arquivos originais vieram do [acervo de personagens do projeto 3d-fps](https://github.com/cktang88/3d-fps/tree/a419182a64e71af864233a0122cf9914eec34ec0/public/assets/models/characters), conforme os [créditos da distribuição](https://github.com/cktang88/3d-fps/blob/a419182a64e71af864233a0122cf9914eec34ec0/README.md#credits--licences).
+
+- [Military Soldier](https://sketchfab.com/3d-models/free-military-soldier-rigged-e9c56308a67d4a3db62e914fafa4d198) de BAMEN, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). O [GLB com o esqueleto e clipes](Originals/Bots/soldier.glb) tem SHA-256 `6F229176B1CA49FF33605718EBFCCA7FCEE8F65D6D311CE3C86693DF9310D2D7`.
+- [Military tactical suit](https://sketchfab.com/3d-models/military-tactical-suit-lowpolygameready-ef698ce36b1545a78ce592dd3db4c7ed) de DanlyVostok (1799danly), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). O [GLB do traje](Originals/Bots/soldier_tac.glb) tem SHA-256 `1E0AF96221EE96AC673CCA6A57B6E3CD70060E85A4F496A62EF8B0E03E204100`.
+- A pose de mira vem da Universal Animation Library de [Quaternius](https://quaternius.com), CC0. O deslocamento lateral vem de [100STYLE](https://zenodo.org/records/8127870) de Ian Mason, Sebastian Starke e Taku Komura, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os clipes já haviam sido adaptados ao esqueleto pela distribuição.
+
+Para reconstruir `Assets/Resources/Operators.squad`, execute `python Tools/pack_bots.py` com NumPy e Pillow. A conversão unifica as peças, omite o headset solto, transfere as cores para os vértices, adapta pesos e pivôs ao esqueleto comum e combina a mira com os passos laterais. O importador Unity cria duas malhas e três clipes compartilhados. O jogo usa o arquivo convertido e não requer Python no dispositivo.

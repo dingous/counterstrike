@@ -100,8 +100,8 @@ public sealed partial class Arena
 
         foreach (var p in game.players)
         {
-            if (p == me || p.hp <= 0 || !drones.TryGetValue(p.id,out var drone)) continue;
-            var at = view.Cam.WorldToScreenPoint(drone.position + Vector3.up*.32f);
+            if (p == me || p.hp <= 0 || !actors.TryGetValue(p.id,out var actor)) continue;
+            var at = view.Cam.WorldToScreenPoint(actor.position + Vector3.up*(p.id < 0 ? .25f : .32f));
             var tint = p.id < 0 ? Red : Cyan;
             if (at.z <= 0 || at.x < left || at.x > right)
             {

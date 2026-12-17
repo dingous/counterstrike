@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 public static class Actors
 {
     const int Ink = 0x101622, Steel = 0x35475A, Edge = 0x8FA9B7;
-    const int Ice = 0x36F5E2, Ember = 0xFF654D, Flare = 0xFFF3AC;
+    const int Ice = 0x36F5E2, Flare = 0xFFF3AC;
     static readonly Dictionary<int, Material> paints = new();
     static Mesh cube;
 
@@ -78,9 +78,9 @@ public static class Actors
 
     static Parts hull, flash;
 
-    public static Transform Drone(bool bot)
+    public static Transform Drone()
     {
-        var root = Node(bot ? "Sentry" : "Pilot");
+        var root = Node("Pilot");
         if (hull == null)
         {
             hull = new Parts();
@@ -102,13 +102,18 @@ public static class Actors
                 hull.Box(Ice, s * .189f, -.085f, -.025f, .051f, .036f, .111f, -s * 13);
             }
         }
-        hull.Attach(root, bot ? Ember : Ice);
+        hull.Attach(root);
         return root;
     }
 
     public static Transform Weapon(Camera cam)
     {
-        var root = Node("Sidearm", cam.transform);
+        return Sidearm(cam.transform);
+    }
+
+    public static Transform Sidearm(Transform parent)
+    {
+        var root = Node("Sidearm", parent);
         var muzzle = Node("Flash", root);
         var mount = Node("Glock 17", root);
         FitModel(mount);

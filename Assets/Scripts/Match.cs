@@ -110,6 +110,15 @@ public class Match
                     }
                 }
                 Vector3 delta = position - origin;
+                if (other.id < 0)
+                {
+                    if (HitBot(delta, direction, nearest, out float distance))
+                    {
+                        nearest = distance;
+                        victim = other;
+                    }
+                    continue;
+                }
                 float depth = Vector3.Dot(delta, direction);
                 if (depth <= 0 || depth >= nearest) continue;
                 // Drones face the camera. Their wings are wider than their body is tall.
@@ -123,6 +132,24 @@ public class Match
             }
             if (victim != null) Damage(p, victim, 34);
         }
+    }
+
+    // The 1.80 m avatar turns only in yaw. Its origin is at eye level,
+    // so intersect its upright plane even when the shooter tilts the phone.
+    static bool HitBot(Vector3 delta, Vector3 direction, float nearest, out float distance)
+    {
+        distance = 0;
+        Vector3 normal = Vector3.ProjectOnPlane(delta, Vector3.up).normalized;
+        float facing = Vector3.Dot(direction, normal);
+        if (facing <= .0001f) return false;
+        distance = Vector3.Dot(delta, normal) / facing;
+        if (distance <= 0 || distance >= nearest) return false;
+
+        Vector3 offset = direction * distance - delta;
+        if (offset.sqrMagnitude <= .16f * .16f) return true;
+        if (offset.y > -.12f || offset.y < -1.64f) return false;
+        float halfWidth = offset.y >= -.88f ? .26f : .19f;
+        return offset.x * offset.x + offset.z * offset.z <= halfWidth * halfWidth;
     }
 
     void Damage(Pilot attacker, Pilot target, int amount)
@@ -170,7 +197,7 @@ public class Match
             if (p.reload > 0 && (p.reload -= dt) <= 0) p.ammo = 17;
             if (p.id >= 0) continue;
             float phase = Time.time * 1.25f + p.station;
-            p.pos = p.Home + p.Facing * new Vector3(.55f * Mathf.Sin(phase), .24f * Mathf.Cos(phase * 1.5f), 0);
+            p.pos = p.Home + p.Facing * new Vector3(.55f * Mathf.Sin(phase), 0, 0);
             if (p.cooldown > 0) continue;
             p.cooldown = UnityEngine.Random.Range(1.3f, 2.5f);
             Pilot target = null;
@@ -178,7 +205,10 @@ public class Match
             foreach (var candidate in players)
                 if (candidate.id >= 0 && candidate.hp > 0 && UnityEngine.Random.Range(0, ++count) == 0)
                     target = candidate;
-            if (target != null && UnityEngine.Random.value < .58f) Damage(p, target, 14);
+            if (target == null) continue;
+            p.shots++;
+            dirty = true;
+            if (UnityEngine.Random.value < .58f) Damage(p, target, 14);
             if (Over) return;
         }
     }

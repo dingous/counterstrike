@@ -10,6 +10,7 @@ public static class Menu
     static readonly Color Soft = new Color32(196, 215, 227, 255);
     static string ip = "";
     static Texture2D logo;
+    static bool credits;
     static GUIStyle label, field;
     static float scale, left, top;
 
@@ -72,12 +73,29 @@ public static class Menu
             Text(title, Application.productName, 44, Color.white, true);
         Text(Box(494, 18, 598, 80), status, 21, ready ? Ice : Coral, true, TextAnchor.MiddleRight);
 
+        if (credits)
+        {
+            Fill(Box(24,116,1072,462),Card,20);
+            Text(Box(54,136,1012,52),"PERSONAGENS E MOVIMENTOS",28,Ice,true);
+            Text(Box(54,194,1012,200),
+                "Military Soldier — BAMEN   /   Military Tactical Suit — DanlyVostok\n" +
+                "100STYLE — Ian Mason, Sebastian Starke e Taku Komura\n" +
+                "CC BY 4.0   •   Modelos adaptados e movimentos transferidos para um esqueleto comum.\n\n" +
+                "Universal Animation Library — Quaternius (CC0)\nGlock-17 — rg.royalgaming1 via Meshy (CC0)",22,Soft);
+            if (Button(Box(54,442,286,78),"FONTES",true,Ice))
+                Application.OpenURL("https://github.com/cktang88/3d-fps/blob/a419182a64e71af864233a0122cf9914eec34ec0/README.md#credits--licences");
+            if (Button(Box(360,442,286,78),"CC BY 4.0",true,Ice))
+                Application.OpenURL("https://creativecommons.org/licenses/by/4.0/");
+            if (Button(Box(780,442,286,78),"VOLTAR",true,Coral)) credits = false;
+            return;
+        }
+
         int choice = -1;
         Fill(Box(24, 116, 410, 338), Card, 20);
         Text(Box(50, 135, 350, 34), "INDIVIDUAL", 18, Ice, true);
         Text(Box(50, 171, 360, 60), "Treino com bots", 38, Color.white, true);
-        Text(Box(50, 236, 354, 90), "Mire com o celular e toque em TIRO para acertar os drones.", 23, Soft);
-        if (Button(Box(48, 349, 362, 80), "INICIAR TREINO", ready, Ice)) choice = 0;
+        Text(Box(50, 236, 354, 90), "Enfrente três soldados virtuais. Mire com o celular e toque em TIRO.", 23, Soft);
+        if (Button(Box(48, 349, 362, 80), "JOGAR CONTRA BOTS", ready, Ice)) choice = 0;
 
         Fill(Box(450, 116, 646, 338), Card, 20);
         Text(Box(476, 135, 593, 34), "MULTIPLAYER   /   MESMA REDE WI-FI", 18, Coral, true);
@@ -95,8 +113,9 @@ public static class Menu
             Text(Box(490, 359, 306, 70), "Ex. 192.168.0.12", 22, Soft);
         if (Button(Box(826, 359, 246, 70), "ENTRAR", ready && ip.Trim().Length > 0, Ice)) choice = 2;
 
-        Text(Box(27, 464, 1066, 52), "Glock 17    /    Avatares de drones    /    Vence quem fizer 5 baixas",
+        Text(Box(27, 460, 862, 52), "Glock 17    /    Soldados e drones    /    Vence quem fizer 5 baixas",
             21, Color.white, true, TextAnchor.MiddleCenter);
+        if (Button(Box(902,460,194,52),"CRÉDITOS",true,Soft)) credits = true;
         Fill(Box(24, 519, 1072, 65), Ink, 13);
         bool failed = !string.IsNullOrEmpty(error);
         Text(Box(40, 519, 1040, 65), failed ? error :

@@ -11,7 +11,8 @@ public sealed partial class Arena : MonoBehaviour
     Lan lan;
     Match game;
     Command input;
-    readonly Dictionary<int, Transform> drones = new Dictionary<int, Transform>();
+    readonly Dictionary<int, Transform> actors = new Dictionary<int, Transform>();
+    readonly Dictionary<int, BotView> bots = new Dictionary<int, BotView>();
     readonly List<int> gone = new List<int>();
     Vector3 origin;
     Quaternion heading;
@@ -113,8 +114,9 @@ public sealed partial class Arena : MonoBehaviour
         lan = null;
         game = null;
         weapon.gameObject.SetActive(false);
-        foreach (var drone in drones.Values) Destroy(drone.gameObject);
-        drones.Clear();
+        foreach (var actor in actors.Values) Destroy(actor.gameObject);
+        actors.Clear();
+        bots.Clear();
     }
 
     void OnDestroy() => lan?.Dispose();
@@ -182,18 +184,29 @@ public sealed partial class Arena : MonoBehaviour
         weapon.gameObject.SetActive(active && hp > 0);
         Actors.AnimateWeapon(weapon, kick, me.reload > 0 ? 1 - me.reload / 1.4f : 0);
         gone.Clear();
-        foreach (var id in drones.Keys)
+        foreach (var id in actors.Keys)
             if (game.Find(id) == null || id == me.id) gone.Add(id);
-        foreach (var id in gone) { Destroy(drones[id].gameObject); drones.Remove(id); }
+        foreach (var id in gone) { Destroy(actors[id].gameObject); actors.Remove(id); bots.Remove(id); }
 
         var rotate = heading * Quaternion.Inverse(me.Facing);
         foreach (var p in game.players)
         {
             if (p == me) continue;
-            if (!drones.TryGetValue(p.id, out var drone)) drones[p.id] = drone = Actors.Drone(p.id < 0);
-            drone.gameObject.SetActive(active && p.hp > 0);
-            drone.position = cam.transform.position + rotate * (p.pos - me.Home) - heading * input.lean;
-            drone.LookAt(cam.transform);
+            if (!actors.TryGetValue(p.id, out var actor))
+            {
+                if (p.id < 0)
+                {
+                    var bot = BotView.Create(p);
+                    bots.Add(p.id, bot);
+                    actor = bot.transform;
+                }
+                else actor = Actors.Drone();
+                actors.Add(p.id, actor);
+            }
+            actor.gameObject.SetActive(active && p.hp > 0);
+            actor.position = cam.transform.position + rotate * (p.pos - me.Home) - heading * input.lean;
+            if (p.id < 0) bots[p.id].Display(p, cam.transform.position);
+            else actor.LookAt(cam.transform);
         }
     }
 
