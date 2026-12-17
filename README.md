@@ -1,4 +1,4 @@
-# Arena AR
+# First Shoot AR
 
 Protótipo de tiro em primeira pessoa para Android com ARCore. A câmera mostra o ambiente real e o jogo sobrepõe a Glock 17 e os drones. A partida é individual, todos contra todos, até cinco eliminações.
 

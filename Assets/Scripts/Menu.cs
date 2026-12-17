@@ -9,6 +9,7 @@ public static class Menu
     static readonly Color Card = new Color32(29, 45, 59, 248);
     static readonly Color Soft = new Color32(196, 215, 227, 255);
     static string ip = "";
+    static Texture2D logo;
     static GUIStyle label, field;
     static float scale, left, top;
 
@@ -62,14 +63,14 @@ public static class Menu
         };
         Fill(new Rect(0, 0, Screen.width, Screen.height), new Color32(5, 14, 24, 205));
 
-        // Split reticle and wordmark.
-        Fill(Box(27, 57, 19, 5), Ice);
-        Fill(Box(61, 57, 19, 5), Ice);
-        Fill(Box(51, 33, 5, 19), Ice);
-        Fill(Box(51, 67, 5, 19), Ice);
-        Fill(Box(50, 56, 7, 7), Coral);
-        Text(Box(98, 20, 380, 78), "ARENA AR", 52, Color.white, true);
-        Text(Box(454, 19, 638, 80), status, 21, ready ? Ice : Coral, true, TextAnchor.MiddleRight);
+        // The 3:1 artwork has generous vertical margins. Keep its centre 60% at 5:1.
+        logo ??= Resources.Load<Texture2D>("FirstShootAR");
+        var title = Box(24, 13, 450, 90);
+        if (logo)
+            GUI.DrawTextureWithTexCoords(title, logo, new Rect(0, .2f, 1, .6f));
+        else
+            Text(title, Application.productName, 44, Color.white, true);
+        Text(Box(494, 18, 598, 80), status, 21, ready ? Ice : Coral, true, TextAnchor.MiddleRight);
 
         int choice = -1;
         Fill(Box(24, 116, 410, 338), Card, 20);

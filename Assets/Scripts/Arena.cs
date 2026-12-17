@@ -23,7 +23,7 @@ public sealed partial class Arena : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {
-        if (!FindAnyObjectByType<Arena>()) new GameObject("Arena AR").AddComponent<Arena>();
+        if (!FindAnyObjectByType<Arena>()) new GameObject("First Shoot AR").AddComponent<Arena>();
     }
 
     void Awake()
