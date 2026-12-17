@@ -1,0 +1,111 @@
+using System;
+using UnityEngine;
+
+public static class Menu
+{
+    static readonly Color Ice = new Color32(54, 245, 226, 255);
+    static readonly Color Coral = new Color32(255, 130, 105, 255);
+    static readonly Color Ink = new Color32(10, 20, 30, 255);
+    static readonly Color Card = new Color32(29, 45, 59, 248);
+    static readonly Color Soft = new Color32(196, 215, 227, 255);
+    static string ip = "";
+    static GUIStyle label, field;
+    static float scale, left, top;
+
+    // Scale coordinates in the safe area, keeping font rasterization at native resolution.
+    static Rect Box(float x, float y, float w, float h) =>
+        new Rect(left + x * scale, top + y * scale, w * scale, h * scale);
+
+    static void Fill(Rect rect, Color color, float radius = 0)
+    {
+        GUI.DrawTexture(rect, Texture2D.whiteTexture, ScaleMode.StretchToFill,
+            true, 0, color, 0, radius * scale);
+    }
+
+    static void Text(Rect rect, string value, int size, Color color,
+        bool bold = false, TextAnchor align = TextAnchor.MiddleLeft)
+    {
+        label.fontSize = Mathf.RoundToInt(size * scale);
+        label.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+        label.normal.textColor = color;
+        label.alignment = align;
+        GUI.Label(rect, value, label);
+    }
+
+    static bool Button(Rect rect, string value, bool enabled, Color tint)
+    {
+        bool previous = GUI.enabled;
+        GUI.enabled = enabled && previous;
+        bool over = GUI.enabled && rect.Contains(Event.current.mousePosition);
+        var color = enabled ? tint : (Color)new Color32(59, 76, 86, 255);
+        if (over) color = Color.Lerp(color, GUIUtility.hotControl != 0 ? Ink : Color.white, .22f);
+        Fill(rect, color, 12);
+        Text(rect, value, 22, enabled ? Ink : Soft, true, TextAnchor.MiddleCenter);
+        bool hit = GUI.Button(rect, GUIContent.none, GUIStyle.none);
+        GUI.enabled = previous;
+        return hit;
+    }
+
+    public static void Draw(bool ready, string status, string error, Action<int, string> start)
+    {
+        var safe = Screen.safeArea;
+        scale = Mathf.Min(safe.width / 1120, safe.height / 600);
+        if (scale <= 0) return;
+        left = safe.center.x - 560 * scale;
+        top = Screen.height - safe.center.y - 300 * scale;
+        label ??= new GUIStyle { wordWrap = true, clipping = TextClipping.Clip };
+        field ??= new GUIStyle(GUI.skin.textField)
+        {
+            alignment = TextAnchor.MiddleLeft,
+            clipping = TextClipping.Clip,
+            fixedHeight = 0
+        };
+        Fill(new Rect(0, 0, Screen.width, Screen.height), new Color32(5, 14, 24, 205));
+
+        // Split reticle and wordmark.
+        Fill(Box(27, 57, 19, 5), Ice);
+        Fill(Box(61, 57, 19, 5), Ice);
+        Fill(Box(51, 33, 5, 19), Ice);
+        Fill(Box(51, 67, 5, 19), Ice);
+        Fill(Box(50, 56, 7, 7), Coral);
+        Text(Box(98, 20, 380, 78), "ARENA AR", 52, Color.white, true);
+        Text(Box(454, 19, 638, 80), status, 21, ready ? Ice : Coral, true, TextAnchor.MiddleRight);
+
+        int choice = -1;
+        Fill(Box(24, 116, 410, 338), Card, 20);
+        Text(Box(50, 135, 350, 34), "INDIVIDUAL", 18, Ice, true);
+        Text(Box(50, 171, 360, 60), "Treino com bots", 38, Color.white, true);
+        Text(Box(50, 236, 354, 90), "Mire com o celular e toque em TIRO para acertar os drones.", 23, Soft);
+        if (Button(Box(48, 349, 362, 80), "INICIAR TREINO", ready, Ice)) choice = 0;
+
+        Fill(Box(450, 116, 646, 338), Card, 20);
+        Text(Box(476, 135, 593, 34), "MULTIPLAYER   /   MESMA REDE WI-FI", 18, Coral, true);
+        Text(Box(476, 175, 590, 40), "Criar partida", 28, Color.white, true);
+        if (Button(Box(474, 224, 286, 70), "Só jogadores", ready, Coral)) choice = 1;
+        if (Button(Box(774, 224, 298, 70), "Jogadores + bots", ready, Coral)) choice = 3;
+        Text(Box(476, 305, 580, 46), "Entrar pelo IP do anfitrião", 22, Color.white, true);
+
+        field.fontSize = Mathf.RoundToInt(24 * scale);
+        field.padding = new RectOffset((int)(16 * scale), (int)(10 * scale), 0, 0);
+        Rect input = Box(474, 359, 338, 70);
+        GUI.SetNextControlName("HostIPv4");
+        ip = GUI.TextField(input, ip, 15, field);
+        if (ip.Length == 0 && GUI.GetNameOfFocusedControl() != "HostIPv4")
+            Text(Box(490, 359, 306, 70), "Ex. 192.168.0.12", 22, Soft);
+        if (Button(Box(826, 359, 246, 70), "ENTRAR", ready && ip.Trim().Length > 0, Ice)) choice = 2;
+
+        Text(Box(27, 464, 1066, 52), "Glock 17    /    Avatares de drones    /    Vence quem fizer 5 baixas",
+            21, Color.white, true, TextAnchor.MiddleCenter);
+        Fill(Box(24, 519, 1072, 65), Ink, 13);
+        bool failed = !string.IsNullOrEmpty(error);
+        Text(Box(40, 519, 1040, 65), failed ? error :
+            "Em área livre, fique parado. Aponte à frente, na altura dos olhos, para centralizar ao iniciar.",
+            21, failed ? Coral : Ice, false, TextAnchor.MiddleCenter);
+
+        if (choice >= 0)
+        {
+            GUI.FocusControl(null);
+            start(choice, choice == 2 ? ip.Trim() : null);
+        }
+    }
+}

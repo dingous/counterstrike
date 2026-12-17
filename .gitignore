@@ -1,0 +1,15 @@
+/Library/
+/Temp/
+/Logs/
+/Obj/
+/UserSettings/
+/Build*/
+/MemoryCaptures/
+/.vs/
+/.idea/
+*.csproj
+*.sln*
+*.user
+*.keystore
+*.jks
+.env*

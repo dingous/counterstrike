@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.fbx binary
+*.png binary
+*.zip binary
+*.asset text eol=lf
+*.meta text eol=lf
+*.unity text eol=lf
+*.mat text eol=lf
