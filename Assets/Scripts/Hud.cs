@@ -34,7 +34,7 @@ public sealed partial class Arena
     {
         if (game == null)
         {
-            Menu.Draw(view.Ready, view.Status, error, Begin);
+            Menu.Draw(view.Ready, view.Status, error, Begin, view.Room, Time.unscaledTime - scanStarted);
             return;
         }
         var area = Screen.safeArea;
@@ -79,10 +79,12 @@ public sealed partial class Arena
             if (Button(Center(320,58,155),"VOLTAR AO MENU",Cyan,Dark)) Leave();
             return;
         }
-        if (me == null || !view.Ready)
+        if (me == null || !CanPlay)
         {
             Panel(Center(750,78,0),Dark);
-            Caption(Center(750,78,0),me == null ? "Conectando a " + address : view.Status,22,Color.white);
+            Caption(Center(750,78,0),me == null ? "Conectando a " + address :
+                !view.Ready ? view.Status : OutsideRoom ? "PAUSA  •  Volte à posição inicial." :
+                "PAUSA  •  Estabilize a câmera para recuperar a profundidade.",20,Color.white);
             return;
         }
         var info = new Rect(left+14*s,top+14*s,298*s,52*s);
@@ -101,6 +103,7 @@ public sealed partial class Arena
         foreach (var p in game.players)
         {
             if (p == me || p.hp <= 0 || !actors.TryGetValue(p.id,out var actor)) continue;
+            if (game.cover != null && !game.cover.Visible(p)) continue;
             var at = view.Cam.WorldToScreenPoint(actor.position + Vector3.up*(p.id < 0 ? .25f : .32f));
             var tint = p.id < 0 ? Red : Cyan;
             if (at.z <= 0 || at.x < left || at.x > right)
@@ -130,7 +133,13 @@ public sealed partial class Arena
             Fire();
             Event.current.Use();
         }
-        Color reticle = marker>0 ? Cyan : Color.white;
+        bool blocked = game.cover != null && game.cover.BlockedUntil > Time.unscaledTime;
+        if (blocked)
+        {
+            Panel(Center(240,36,-54),Dark);
+            Caption(Center(240,36,-54),"TIRO BLOQUEADO",18,Red);
+        }
+        Color reticle = blocked ? Red : marker>0 ? Cyan : Color.white;
         for (int i=0; i<4; i++)
         {
             Vector2 delta = (i % 2 == 0 ? Vector2.right : Vector2.up) * ((i<2 ? 1 : -1)*(11+kick*9)*s);

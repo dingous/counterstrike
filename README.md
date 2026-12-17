@@ -10,6 +10,16 @@ Protótipo de tiro em primeira pessoa para Android com ARCore. A câmera mostra 
 4. Gire o aparelho para mirar. Os soldados com identificação coral são bots. Os drones ciano representam outros jogadores. Toque em **Tiro** para disparar e no contador para recarregar. O carregador tem 17 disparos. A recarga automática leva 1,4 s. Três acertos eliminam um adversário com vida cheia. O retorno leva 2,5 s.
 5. No Editor, arraste com o botão direito para mirar, use espaço para disparar e R para recarregar. A simulação usa fundo sólido.
 
+## AR HARD no treino individual
+
+Escolha **AR HARD • COBERTURA** em um Android compatível com [ARCore Depth](https://developers.google.com/ar/develop/unity-arf/depth/developer-guide). Em um espaço iluminado, fique parado e mova lentamente o celular para mostrar o chão e a borda de uma parede ou de um móvel alto. Enquadre também a abertura ao lado. O número na mira indica a distância estimada em metros. Nivele o celular e toque em **Mapear e jogar**.
+
+O jogo procura três posições entre 1,5 e 4,5 m à frente. Cada bot procura abrigo para a cabeça e o peito ao lado de uma posição exposta. Os que encontram cobertura se alternam entre abrigo e ataque. Sem uma borda adequada, o bot usa o espaço livre disponível. A contagem no topo indica quantos encontraram abrigo. Um sofá baixo pode proteger as pernas e deixar a cabeça visível. Uma parede contínua bloqueia a visão, mas não oferece uma saída lateral. Para escolher outro enquadramento, saia e mapeie novamente.
+
+A câmera usa a profundidade do ambiente para ocultar partes do modelo. Para a lógica de combate, o jogo amostra uma grade de 129 × 73 a cada 75 ms ou mais. Tiros interceptados ficam sem dano. O bot só atira após pelo menos 0,45 s de exposição contínua. A partida pausa se a leitura ficar desatualizada ou o aparelho se afastar mais de 42 cm da posição inicial. Se não houver profundidade, volte ao treino comum.
+
+O mapa é local e temporário. São distâncias, sem identificação do tipo do móvel, mapa persistente ou simulação de caminhos pela casa. Reflexos, vidro, pouca luz, superfícies sem textura e movimentos rápidos podem causar falhas. A altura é estimada por planos horizontais e usa 1,64 m quando não houver piso confiável. No multiplayer cada aparelho tem uma referência própria, portanto o treino HARD fica separado das salas de rede.
+
 ## O que aparece em cada celular
 
 O anfitrião é P1 e o primeiro convidado é P2. Cada jogador vê sua identificação no canto superior esquerdo e a do adversário sobre o avatar. Ao tocar em **Tiro**, o clarão e o recuo são locais. A mira muda para ciano somente após a confirmação do anfitrião.

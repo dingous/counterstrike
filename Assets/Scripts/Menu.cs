@@ -49,7 +49,8 @@ public static class Menu
         return hit;
     }
 
-    public static void Draw(bool ready, string status, string error, Action<int, string> start)
+    public static void Draw(bool ready, string status, string error, Action<int, string> start,
+        RoomDepth room, float scanTime)
     {
         var safe = Screen.safeArea;
         scale = Mathf.Min(safe.width / 1120, safe.height / 600);
@@ -63,7 +64,8 @@ public static class Menu
             clipping = TextClipping.Clip,
             fixedHeight = 0
         };
-        Fill(new Rect(0, 0, Screen.width, Screen.height), new Color32(5, 14, 24, 205));
+        Fill(new Rect(0, 0, Screen.width, Screen.height), new Color32(5, 14, 24, room.Running ? (byte)50 : (byte)205));
+        if (room.Running) Fill(Box(16,6,1088,252),Card,16);
 
         // The 3:1 artwork has generous vertical margins. Keep its centre 60% at 5:1.
         logo ??= Resources.Load<Texture2D>("FirstShootAR");
@@ -74,6 +76,27 @@ public static class Menu
             Text(title, Application.productName, 44, Color.white, true);
         Text(Box(494, 18, 598, 80), status, 21, ready ? Ice : Coral, true, TextAnchor.MiddleRight);
 
+        if (room.Running)
+        {
+            bool mapped = room.Fresh;
+            Color signal = mapped ? Ice : Coral;
+            Fill(Box(542,298,36,4),signal);
+            Fill(Box(558,282,4,36),signal);
+            Fill(Box(466,342,188,54),Card,14);
+            Text(Box(466,342,188,54),mapped ? room.Reading : "BUSCANDO",21,signal,true,TextAnchor.MiddleCenter);
+            Text(Box(34,120,900,55),"AR HARD   /   MAPEAR COBERTURAS",31,Ice,true);
+            Text(Box(34,180,1030,66),
+                "Em pé, sem caminhar, mova o celular devagar para os lados. Mostre o piso e a borda de um móvel. Depois nivele a câmera para uma área livre.",22,Color.white);
+            Fill(Box(24,442,1072,136),Card,20);
+            Text(Box(45,451,1030,49),!ready ? status : !mapped ?
+                (scanTime > 10 ? "Sem profundidade. Confira a luz e a compatibilidade com ARCore Depth." :
+                "Lendo distâncias… mova o celular devagar.") :
+                error ?? "Profundidade ativa. Enquadre um obstáculo com espaço livre ao lado.",21,
+                mapped && error == null ? Ice : Coral,true,TextAnchor.MiddleCenter);
+            if (Button(Box(44,505,320,60),"VOLTAR",true,Soft)) start(6,null);
+            if (Button(Box(380,505,696,60),"MAPEAR E JOGAR",ready && mapped,Ice)) start(5,null);
+            return;
+        }
         if (privacy)
         {
             Fill(Box(24,116,1072,462),Card,20);
@@ -110,8 +133,9 @@ public static class Menu
         Fill(Box(24, 116, 410, 338), Card, 20);
         Text(Box(50, 135, 350, 34), "INDIVIDUAL", 18, Ice, true);
         Text(Box(50, 171, 360, 60), "Treino com bots", 38, Color.white, true);
-        Text(Box(50, 236, 354, 90), "Enfrente três soldados virtuais. Mire com o celular e toque em TIRO.", 23, Soft);
-        if (Button(Box(48, 349, 362, 80), "JOGAR CONTRA BOTS", ready, Ice)) choice = 0;
+        Text(Box(50, 226, 354, 46), "Três soldados   /   5 eliminações", 21, Soft);
+        if (Button(Box(48, 278, 362, 68), "JOGAR CONTRA BOTS", ready, Ice)) choice = 0;
+        if (Button(Box(48, 359, 362, 70), "AR HARD  •  COBERTURA", ready, Coral)) choice = 4;
 
         Fill(Box(450, 116, 646, 338), Card, 20);
         Text(Box(476, 135, 593, 34), "MULTIPLAYER   /   MESMA REDE WI-FI", 18, Coral, true);

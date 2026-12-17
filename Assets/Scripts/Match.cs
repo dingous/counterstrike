@@ -35,6 +35,7 @@ public class Match
     public List<Pilot> players = new List<Pilot>();
     public bool Over => winner != int.MinValue;
     [NonSerialized] public bool dirty;
+    [NonSerialized] public HardCover cover;
     // Ring of recently transmitted positions. Never let a hit cross a respawn.
     struct Pose
     {
@@ -130,7 +131,7 @@ public class Match
                 nearest = depth;
                 victim = other;
             }
-            if (victim != null) Damage(p, victim, 34);
+            if (victim != null && (cover == null || !cover.Blocks(nearest))) Damage(p, victim, 34);
         }
     }
 
@@ -196,8 +197,15 @@ public class Match
             }
             if (p.reload > 0 && (p.reload -= dt) <= 0) p.ammo = 17;
             if (p.id >= 0) continue;
-            float phase = Time.time * 1.25f + p.station;
-            p.pos = p.Home + p.Facing * new Vector3(.55f * Mathf.Sin(phase), 0, 0);
+            if (cover != null)
+            {
+                if (!cover.MoveAndAim(p, dt)) continue;
+            }
+            else
+            {
+                float phase = Time.time * 1.25f + p.station;
+                p.pos = p.Home + p.Facing * new Vector3(.55f * Mathf.Sin(phase), 0, 0);
+            }
             if (p.cooldown > 0) continue;
             p.cooldown = UnityEngine.Random.Range(1.3f, 2.5f);
             Pilot target = null;

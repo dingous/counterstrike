@@ -63,7 +63,7 @@ public sealed class BotView : MonoBehaviour
 
     void OnDisable() { playing = null; kick = 0; }
 
-    public void Display(Pilot p, Vector3 observer)
+    public void Display(Pilot p, Vector3 observer, bool hard = false)
     {
         Vector3 delta = Vector3.ProjectOnPlane(observer-transform.position,Vector3.up);
         if (delta.sqrMagnitude > .001f) transform.rotation = Quaternion.LookRotation(delta);
@@ -71,7 +71,7 @@ public sealed class BotView : MonoBehaviour
         var side = p.Facing * Vector3.right;
         float step = Vector3.Dot(p.pos - previous,side);
         // Remote snapshots arrive at a lower frequency than rendering.
-        if (playing == null || step != 0)
+        if (playing == null || step != 0 || hard)
         {
             string clip = Mathf.Abs(step)<.001f ? "Aim" : step>0 ? "Right" : "Left";
             if (clip != playing)

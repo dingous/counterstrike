@@ -24,6 +24,9 @@ public sealed partial class Arena : MonoBehaviour
     AudioSource defeat;
     bool music;
     string error, address;
+    float scanStarted;
+    bool OutsideRoom => (view.Cam.transform.position - origin).sqrMagnitude > .42f * .42f;
+    bool CanPlay => view.Ready && (game?.cover == null || (view.Room.Fresh && !OutsideRoom));
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -75,9 +78,28 @@ public sealed partial class Arena : MonoBehaviour
 
     void Begin(int mode, string ip)
     {
+        if (mode == 4)
+        {
+            error = null;
+            scanStarted = Time.unscaledTime;
+            view.Room.Enable(true);
+            return;
+        }
+        if (mode == 6) { Leave(); return; }
+        bool hard = mode == 5;
+        if (hard)
+        {
+            if (!view.Room.Fresh || !view.Ready) return;
+            mode = 0;
+        }
         var cam = view.Cam.transform;
         var forward = Vector3.ProjectOnPlane(cam.forward, Vector3.up);
         if (forward.sqrMagnitude < .65f) { error = "Mantenha o celular na altura dos olhos e mire à frente."; return; }
+        if (hard && Mathf.Abs(cam.forward.y) > .18f)
+        {
+            error = "Nivele o celular e toque em MAPEAR novamente.";
+            return;
+        }
         try { if (mode != 0) lan = new Lan(ip); }
         catch (Exception e) when (e is SocketException || e is ArgumentException)
         {
@@ -104,10 +126,24 @@ public sealed partial class Arena : MonoBehaviour
             game.Join(-2);
             if (mode == 0) game.Join(-3);
         }
+        if (hard)
+        {
+            var cover = new HardCover(view.Room, origin, heading, game.Find(0).Home);
+            if (!cover.Scan(view.Cam))
+            {
+                game = null;
+                error = "Sem espaço para três bots. Mire em uma área mais aberta e toque em MAPEAR.";
+                return;
+            }
+            game.cover = cover;
+            address = $"AR HARD   /   {cover.Shelters} ABRIGOS";
+            foreach (var bot in game.players) if (bot.id < 0) cover.Place(bot);
+        }
     }
 
     void Leave(string reason = null)
     {
+        view.Room.Enable(false);
         error = reason;
         defeat.Stop();
         lan?.Dispose();
@@ -123,6 +159,11 @@ public sealed partial class Arena : MonoBehaviour
 
     void Update()
     {
+        if (view.Room.Running)
+        {
+            view.Room.Refresh(view.Ready);
+            if (game == null && Input.GetKeyDown(KeyCode.Escape)) Leave();
+        }
         if (game == null) return;
         if (Input.GetKeyDown(KeyCode.Escape)) { Leave(); return; }
         if (lan != null && !game.Over) lan.Poll(ref game, ref lastUpdate);
@@ -141,15 +182,17 @@ public sealed partial class Arena : MonoBehaviour
         var local = game.Find(game.you);
         if (local != null) input.life = local.life;
         input.lean = Vector3.ClampMagnitude(inverse * (cam.transform.position - origin), .42f);
-        if (view.Ready && !game.Over)
+        bool ready = CanPlay;
+        if (ready && !game.Over)
         {
             if (Input.GetKeyDown(KeyCode.Space)) Fire();
             if (Input.GetKeyDown(KeyCode.R)) Reload();
         }
         if (!client)
         {
-            if (view.Ready) game.Apply(0, input);
-            if (lan != null || view.Ready) game.Advance(Time.deltaTime, lan);
+            if (ready) game.Apply(0, input);
+            else if (game.cover != null) local.trigger = input.trigger;
+            if (lan != null || ready) game.Advance(Time.deltaTime, lan);
         }
         if (lan != null && (game.dirty || Time.time >= nextSync))
         {
@@ -187,7 +230,7 @@ public sealed partial class Arena : MonoBehaviour
         hits = me.hits;
         taken = me.taken;
         hp = me.hp;
-        bool active = view.Ready && !game.Over;
+        bool active = ready && !game.Over;
         weapon.gameObject.SetActive(active && hp > 0);
         Actors.AnimateWeapon(weapon, kick, me.reload > 0 ? 1 - me.reload / 1.4f : 0);
         gone.Clear();
@@ -211,8 +254,9 @@ public sealed partial class Arena : MonoBehaviour
                 actors.Add(p.id, actor);
             }
             actor.gameObject.SetActive(active && p.hp > 0);
-            actor.position = cam.transform.position + rotate * (p.pos - me.Home) - heading * input.lean;
-            if (p.id < 0) bots[p.id].Display(p, cam.transform.position);
+            actor.position = game.cover != null ? game.cover.World(p.pos)
+                : cam.transform.position + rotate * (p.pos - me.Home) - heading * input.lean;
+            if (p.id < 0) bots[p.id].Display(p, cam.transform.position, game.cover != null);
             else actor.LookAt(cam.transform);
         }
     }
@@ -221,12 +265,14 @@ public sealed partial class Arena : MonoBehaviour
     {
         var me = game.Find(game.you);
         if (me == null || me.hp <= 0 || me.reload > 0 || me.ammo <= 0 ||
-            Time.unscaledTime < nextFire || game.Over || !view.Ready) return;
+            Time.unscaledTime < nextFire || game.Over || !CanPlay) return;
         // Capture exactly the camera ray and displacement used to draw this frame.
         // Later packets repeat them unchanged even when the phone keeps moving.
-        input.aim = Quaternion.Inverse(heading) *
-            view.Cam.ViewportPointToRay(new Vector3(.5f,.5f,0)).direction;
-        input.shotLean = input.lean;
+        var ray = view.Cam.ViewportPointToRay(new Vector3(.5f,.5f,0));
+        input.aim = Quaternion.Inverse(heading) * ray.direction;
+        input.shotLean = game.cover == null ? input.lean :
+            Quaternion.Inverse(heading) * (view.Cam.transform.position - origin);
+        game.cover?.Capture(view.Cam.transform.position, ray.direction);
         input.shotTick = game.tick;
         input.shotLife = me.life;
         input.trigger++;

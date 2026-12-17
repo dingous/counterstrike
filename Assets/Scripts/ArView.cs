@@ -9,6 +9,7 @@ using UnityEngine.XR.ARFoundation;
 public sealed class ArView : MonoBehaviour
 {
     public Camera Cam { get; private set; }
+    public RoomDepth Room { get; private set; }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
     public bool Ready => ARSession.state == ARSessionState.SessionTracking;
@@ -51,6 +52,7 @@ public sealed class ArView : MonoBehaviour
         origin.CameraYOffset = 0;
         origin.Camera = Cam;
         lens.AddComponent<ARCameraManager>();
+        Room = new RoomDepth(Cam, rig);
         lens.AddComponent<ARCameraBackground>();
         var driver = lens.AddComponent<TrackedPoseDriver>();
         driver.SetPoseSource(TrackedPoseDriver.DeviceType.GenericXRDevice, TrackedPoseDriver.TrackedPose.ColorCamera);
@@ -59,6 +61,8 @@ public sealed class ArView : MonoBehaviour
         session.transform.SetParent(transform, false);
         session.AddComponent<ARInputManager>();
         session.AddComponent<ARSession>();
+#else
+        Room = new RoomDepth(Cam, rig);
 #endif
         rig.SetActive(true);
     }
