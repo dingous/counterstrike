@@ -33,6 +33,41 @@ public sealed partial class Arena : MonoBehaviour
     bool basicScan, sawDepth;
     float nextScan;
     HardCover mapping;
+    bool ecoRequested, leftHand, reduceMotion, blood;
+    Vector3 ecoTransmitter;
+    void ReplayEco() { Leave(); Begin(14,null); }
+    void StartEco()
+    {
+        if (game?.eco == null || !CanPlay || !game.eco.paused) return;
+        game.eco.paused = false;
+        effects.EcoCue(0);
+    }
+    bool EcoVisible(Pilot p)
+    {
+        if (!actors.TryGetValue(p.id,out var actor) || !actor.gameObject.activeInHierarchy) return false;
+        var point = view.Cam.WorldToViewportPoint(actor.position - Vector3.up*.28f);
+        return point.z > 0 && point.x > .08f && point.x < .92f && point.y > .12f && point.y < .88f;
+    }
+
+    void DrawOptions()
+    {
+        var layout = new CombatLayout(Screen.safeArea,Screen.height);
+        scale = layout.Scale;
+        if (scale<=0) return;
+        Panel(layout.Safe,Dark);
+        Caption(layout.Center(500,58,-188),"AJUSTES DE COMBATE",26,Cyan);
+        void Toggle(string label, string key, ref bool enabled, float y)
+        {
+            if (!Button(layout.Center(480,70,y),label + (enabled ? "   •   SIM" : "   •   NÃO"),
+                enabled ? Cyan : Color.white,Dark)) return;
+            enabled = !enabled;
+            PlayerPrefs.SetInt(key,enabled ? 1 : 0);
+        }
+        Toggle("TIRO À ESQUERDA","LeftFire",ref leftHand,-98);
+        Toggle("REDUZIR MOVIMENTO","ReduceMotion",ref reduceMotion,-12);
+        Toggle("EXIBIR SANGUE","ShowBlood",ref blood,74);
+        if (Button(layout.Center(480,68,177),"VOLTAR",Red,Dark)) Menu.Options = false;
+    }
     bool FloorOnly => basicScan && !sawDepth && Time.unscaledTime - scanStarted >= 6f;
     bool NeedsFloor => game?.Find(-1) != null && !view.Room.FloorReady;
     // The online protocol limits eye displacement to 42 cm. Never silently
@@ -51,6 +86,9 @@ public sealed partial class Arena : MonoBehaviour
     void Awake()
     {
         Application.targetFrameRate = 60;
+        leftHand = PlayerPrefs.GetInt("LeftFire",0)!=0;
+        reduceMotion = PlayerPrefs.GetInt("ReduceMotion",0)!=0;
+        blood = PlayerPrefs.GetInt("ShowBlood",1)!=0;
         view = gameObject.AddComponent<ArView>();
         view.Cam.gameObject.AddComponent<AudioListener>();
         defeat = gameObject.AddComponent<AudioSource>();
@@ -93,6 +131,8 @@ public sealed partial class Arena : MonoBehaviour
 
     void Begin(int mode, string ip)
     {
+        ecoRequested = mode == 14;
+        if (ecoRequested) mode = 0;
 #if UNITY_ANDROID && !UNITY_EDITOR
         if (mode == 0 || mode == 4)
         {
@@ -167,10 +207,18 @@ public sealed partial class Arena : MonoBehaviour
             address = useDepth ? "AR • PATRULHA" : "TREINO • SÓ PISO";
             for (int n = 1; n <= cover.Capacity; n++) cover.Place(game.Join(-n));
         }
+        if (ecoRequested)
+        {
+            game.eco = new EcoMission { paused = true, inView = EcoVisible };
+            ecoTransmitter = view.Cam.transform.position + view.Cam.transform.forward * .6f - Vector3.up*.12f;
+            address = "OPERAÇÃO ECO";
+        }
     }
 
     void Leave(string reason = null)
     {
+        CloseReplay();
+        ecoRequested = basicScan = false;
         if (beam) beam.enabled = false;
         CloseLoot();
         exploring = false;
@@ -192,6 +240,7 @@ public sealed partial class Arena : MonoBehaviour
 
     void OnDestroy()
     {
+        CloseReplay();
         if (laserMaterial) Destroy(laserMaterial);
         CloseLoot();
         discovery?.Dispose();
@@ -216,6 +265,7 @@ public sealed partial class Arena : MonoBehaviour
 
     void Update()
     {
+        if (Menu.Options && Input.GetKeyDown(KeyCode.Escape)) Menu.Options = false;
         view.Room.Refresh(view.Ready);
         if (game == null && view.Room.Running && view.Room.Fresh) sawDepth = true;
         if (game == null && online == null && !exploring && !view.Room.Running && Menu.SearchingLan)
@@ -227,7 +277,7 @@ public sealed partial class Arena : MonoBehaviour
             else UpdateLoot();
             return;
         }
-        if (online != null && game?.Over != true)
+        if (online != null && (game?.Over != true || game.duel))
         {
             if (Input.GetKeyDown(KeyCode.Escape)) { Leave(); return; }
             if (game == null && online.Connected)
@@ -248,15 +298,16 @@ public sealed partial class Arena : MonoBehaviour
         }
         if (game == null) return;
         if (Input.GetKeyDown(KeyCode.Escape)) { Leave(); return; }
-        if (lan != null && !game.Over) lan.Poll(ref game, ref lastUpdate);
+        if (lan != null && (!game.Over || game.duel)) lan.Poll(ref game, ref lastUpdate);
+        UpdateReplay();
         // Keep the final result locally even after the host closes its socket.
         // The host continues to retransmit it in case the first datagram was lost.
-        if (client && game.Over && lan != null)
+        if (client && game.Over && !game.duel && lan != null)
         {
             lan.Dispose();
             lan = null;
         }
-        if (client && game.Over && online != null)
+        if (client && game.Over && !game.duel && online != null)
         {
             online.Dispose();
             online = null;
@@ -276,7 +327,7 @@ public sealed partial class Arena : MonoBehaviour
         if (view.Ready && !game.Over) game.cover?.Refresh(game);
         input.lean = PlayerDisplacement(inverse * (cam.transform.position - origin));
         bool ready = CanPlay;
-        if (ready && !game.Over)
+        if (ready && !game.Over && game.eco?.paused != true)
         {
             if (Input.GetKeyDown(KeyCode.Space)) Fire();
             if (Input.GetKeyDown(KeyCode.R)) Reload();
@@ -285,8 +336,15 @@ public sealed partial class Arena : MonoBehaviour
         {
             if (ready) game.Apply(0, input);
             else if (game.cover != null) local.trigger = input.trigger;
+            int warning = game.eco?.attacker ?? 0;
+            bool wasOver = game.Over;
             if (lan != null || ready || online != null && online.Connected)
                 game.Advance(Time.deltaTime, lan, online != null);
+            if (game.eco != null && !wasOver)
+            {
+                if (game.eco.won) effects.EcoCue(2);
+                else if (warning == 0 && game.eco.attacker != 0) effects.EcoCue(1);
+            }
         }
         if ((lan != null || online != null && online.Connected && !(client && game.Over)) &&
             (game.dirty || Time.time >= nextSync))
@@ -366,6 +424,7 @@ public sealed partial class Arena : MonoBehaviour
 
     void Fire()
     {
+        if (game.eco?.paused == true) return;
         var me = game.Find(game.you);
         if (me == null || me.hp <= 0 || me.reload > 0 || me.ammo <= 0 ||
             Time.unscaledTime < nextFire || game.Over || !CanPlay) return;
@@ -380,7 +439,7 @@ public sealed partial class Arena : MonoBehaviour
         input.shotLife = me.life;
         input.trigger++;
         effects.Shoot(Dual, LeftShot);
-        kick = 1;
+        kick = reduceMotion ? .15f : 1;
         nextFire = Time.unscaledTime + .22f;
         nextSync = 0;
         if (client)
@@ -393,6 +452,7 @@ public sealed partial class Arena : MonoBehaviour
     }
     void Reload()
     {
+        if (game.eco?.paused == true) return;
         var me = game.Find(game.you);
         if (me == null || me.hp <= 0 || me.reload > 0 || me.ammo <= 0 ||
             me.ammo >= 17 || game.Over || !CanPlay) return;

@@ -46,6 +46,8 @@ public sealed class OnlineRoom : IDisposable
     public int Id => seat?.id ?? -1;
     public bool Mixed => seat != null && seat.mixed;
     public bool DuelHost { get; }
+    public int ReplayOffer { get; internal set; }
+    public bool OpponentLeft { get; private set; }
 
     public OnlineRoom(int mode, string code)
     {
@@ -176,7 +178,21 @@ public sealed class OnlineRoom : IDisposable
     public void Broadcast(Match game)
     {
         game.Record();
-        Queue(outgoing.Write(game));
+        Queue(outgoing.Write(game, ReplayOffer));
+    }
+
+    // The relay seals the old lobby once it sees a winner. A new private
+    // lobby waits for a specific replay acknowledgement, never a normal join.
+    internal int ReplayGuest(int previousCode)
+    {
+        for (int i = 0; i < 64 && messages.TryDequeue(out var item); i++)
+        {
+            if (item.id <= 0 || string.IsNullOrEmpty(item.data)) continue;
+            if (Convert.TryFromBase64String(item.data, incoming.bytes, out int length) &&
+                incoming.Read(length, command) && command.shotTick == -previousCode)
+                return item.id;
+        }
+        return 0;
     }
 
     public void Poll(ref Match game, ref float lastUpdate)
@@ -185,6 +201,8 @@ public sealed class OnlineRoom : IDisposable
         {
             if (string.IsNullOrEmpty(item.data))
             {
+                if (Id == 0 && item.id > 0 && game.duel && game.Over && game.Find(item.id) != null)
+                    OpponentLeft = true;
                 if (Id == 0 && item.id > 0 && !game.Over)
                 {
                     var player = game.Find(item.id);
@@ -195,7 +213,8 @@ public sealed class OnlineRoom : IDisposable
             if (!Convert.TryFromBase64String(item.data, incoming.bytes, out int length)) continue;
             if (Id == 0)
             {
-                if (item.id > 0 && incoming.Read(length, command)) game.Apply(item.id, command);
+                if (item.id > 0 && incoming.Read(length, command) && command.shotTick >= 0)
+                    game.Apply(item.id, command);
             }
             else if (item.id == 0)
             {
@@ -207,6 +226,7 @@ public sealed class OnlineRoom : IDisposable
                     continue;
                 }
                 (game, spare) = (spare, game);
+                ReplayOffer = incoming.Offer;
                 lastUpdate = Time.time;
             }
         }

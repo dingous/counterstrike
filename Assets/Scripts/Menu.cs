@@ -21,6 +21,7 @@ public static class Menu
     static Texture2D logo;
     static bool credits;
     static bool privacy;
+    public static bool Options;
     static GUIStyle label, field;
     static float scale, left, top;
     static bool portrait;
@@ -299,15 +300,17 @@ public static class Menu
         {
             Text(portrait ? Box(26,174,642,54) : Box(28,108,1064,40),
                 "ESCOLHA O MODO", 23, Color.white, true);
-            ModeTile(0, Page.Training, "01", "TREINO AR", "Você contra até 3 bots", Ice);
+            ModeTile(0, Page.Training, "01", "TREINO AR", "Bots, AR HARD e Operação Eco", Ice);
             ModeTile(1, Page.Duel, "02", "DUELO 1x1", "Você e um amigo, sem bots", Coral);
             ModeTile(2, Page.Free, "03", "PVP LIVRE", "Até 8 jogadores • partida rápida ou sala", Ice);
             ModeTile(3, Page.Mixed, "04", "HÍBRIDO", "Até 6 jogadores e 2 bots", Coral);
             if (Button(portrait ? Box(24,912,646,80) : Box(24,427,454,76),
                 dual ? "EXPLORAR   •   GLOCK DUPLA EQUIPADA" : "EXPLORAR E PEGAR ARMAS",ready,Soft)) choice = 11;
-            if (Button(portrait ? Box(24,1006,407,76) : Box(494,427,365,76),
-                "CÂMERA E PRIVACIDADE",true,Soft)) privacy = true;
-            if (Button(portrait ? Box(447,1006,223,76) : Box(875,427,221,76),
+            if (Button(portrait ? Box(24,1006,185,76) : Box(494,427,184,76),
+                "AJUSTES",true,Ice)) Options = true;
+            if (Button(portrait ? Box(221,1006,248,76) : Box(690,427,210,76),
+                "PRIVACIDADE",true,Soft)) privacy = true;
+            if (Button(portrait ? Box(481,1006,189,76) : Box(912,427,184,76),
                 "CRÉDITOS",true,Soft)) credits = true;
         }
         else
@@ -325,11 +328,13 @@ public static class Menu
             Fill(Net(0,0,646,338),Card,20);
             if (training)
             {
-                if (Button(Net(24,20,598,68),"TREINO AUTOMÁTICO",ready,Ice)) choice = 0;
-                Text(Net(34,92,578,70),"Com profundidade quando disponível. Também funciona só com o piso.",21,Soft);
-                if (Button(Net(24,176,598,68),"AR HARD",ready,Coral)) choice = 4;
-                Text(Net(34,248,578,72),"Coberturas reais e patrulha entre cômodos. Requer ARCore Depth.",21,Soft);
-                guidance = "Aponte para o chão e depois para a frente. A partida começa automaticamente.";
+                if (Button(Net(24,14,598,62),"TREINO AUTOMÁTICO",ready,Ice)) choice = 0;
+                Text(Net(24,78,598,36),"Treino livre com ou sem profundidade.",20,Soft,false,TextAnchor.MiddleCenter);
+                if (Button(Net(24,120,598,62),"OPERAÇÃO ECO   •   90 s",ready,Coral)) choice = 14;
+                Text(Net(24,184,598,36),"Proteja o transmissor com pulso e escudo.",20,Soft,false,TextAnchor.MiddleCenter);
+                if (Button(Net(24,226,598,62),"AR HARD",ready,Soft)) choice = 4;
+                Text(Net(24,290,598,36),"Coberturas reais. Requer ARCore Depth.",20,Soft,false,TextAnchor.MiddleCenter);
+                guidance = "Mostre o chão e depois a área à frente. Fique parado durante o combate.";
             }
             else
             {

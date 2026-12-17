@@ -8,7 +8,7 @@ public readonly struct CombatLayout
     public readonly float Scale;
     public readonly bool Compact;
 
-    public CombatLayout(Rect area, float screenHeight)
+    public CombatLayout(Rect area, float screenHeight, bool leftHand = false)
     {
         Safe = new Rect(area.xMin, screenHeight - area.yMax, area.width, area.height);
         Compact = area.width < area.height * 1.3f;
@@ -46,6 +46,14 @@ public readonly struct CombatLayout
             Pickup = Box(246,-91,312,72);
             ExploreExit = Box(-180,14,164,58);
             ExploreTitle = new Rect(left+16*s,top+14*s,Safe.width-212*s,58*s);
+        }
+        if (leftHand)
+        {
+            Rect Flip(Rect r) => new Rect(left+right-r.xMax,r.y,r.width,r.height);
+            Health = Flip(Health);
+            Ammo = Flip(Ammo);
+            Fire = Flip(Fire);
+            Pickup = Flip(Pickup);
         }
     }
 

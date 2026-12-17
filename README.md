@@ -1,16 +1,24 @@
 # First Shoot AR
 
-Protótipo de tiro em primeira pessoa para Android com ARCore. A câmera mostra o ambiente real e o jogo sobrepõe a Glock 17, soldados e drones. A partida é individual, todos contra todos, até cinco eliminações.
+Protótipo de tiro em primeira pessoa para Android com ARCore. A câmera mostra o ambiente real e o jogo sobrepõe a Glock 17, soldados e drones. Os combates livres terminam em cinco eliminações. Na Operação Eco, defenda a base por 90 segundos.
 
 ## Como jogar
 
 1. Abra a pasta no Unity 6000.4.5f1 com Android Build Support, SDK, NDK e OpenJDK. Abra a cena [Arena](Assets/Arena.unity). O jogo cria a câmera e os demais objetos ao entrar em Play.
 2. No Android compatível com ARCore, permita a câmera. Jogue na vertical ou na horizontal com rotação automática. Em área livre e iluminada, fique parado e mire à frente na altura dos olhos para iniciar. Ao girar o celular, o laser aguarda uma nova leitura de profundidade. A rotação preserva a partida.
-3. Escolha **Treino AR**, **Duelo 1x1**, **PvP Livre** ou **H�brido**. Nos modos de rede, escolha **Online** para usar o c�digo de seis d�gitos ou **Wi-Fi local** para encontrar salas na mesma rede. O anfitri�o do duelo admite s� dois jogadores, sem bots. A partida r�pida fica em PvP Livre. O modo h�brido reserva duas das oito vagas para bots.
+3. Escolha **Treino AR**, **Duelo 1x1**, **PvP Livre** ou **Híbrido**. Nos modos de rede, escolha **Online** para usar o código de seis dígitos ou **Wi-Fi local** para encontrar salas na mesma rede. O anfitrião do duelo admite só dois jogadores, sem bots. A partida rápida fica em PvP Livre. O modo híbrido reserva duas das oito vagas para bots.
 4. Gire o aparelho para mirar. Os soldados com identificação coral são bots. Os drones ciano representam outros jogadores. Toque em **Tiro** para disparar e no contador para recarregar. O carregador tem 17 disparos. A recarga automática leva 1,4 s. Três acertos eliminam um adversário com vida cheia. O retorno leva 2,5 s.
 5. No Editor, arraste com o botão direito para mirar, use espaço para disparar e R para recarregar. A simulação usa fundo sólido.
 
+## Operação Eco e ajustes
+
+Em **Treino AR → Operação Eco**, mostre o chão, aguarde a leitura e toque em **Iniciar missão**. Fique parado, em área livre. A base tem três pontos de integridade. Acerte o bot indicado durante o aviso de dois segundos para interromper o ataque. O pulso inicial é gratuito. A cada 15 segundos você ganha uma unidade de energia, até duas. Gaste uma para destacar rastros visíveis por três segundos ou bloquear o próximo impacto em até cinco segundos. O relógio para quando o rastreamento necessário fica indisponível.
+
+Em **Ajustes**, escolha o lado do tiro, reduza o movimento da arma e desligue o sangue. As preferências ficam no aparelho. Os sinais de pulso, alerta e vitória são três sequências originais de notas, controladas pelo botão de efeitos.
+
 ## Salas e partida rápida
+
+Ao fim de um **Duelo 1x1**, os dois jogadores podem tocar em **Revanche** em até um minuto após o pedido. A nova rodada troca os lados virtuais e reinicia vida, munição e placar. Online, o jogo negocia uma nova sala privada porque a anterior já foi encerrada. Ambos precisam de uma versão com suporte a revanche.
 
 Na aba **Online**, crie a sala e compartilhe o código de seis dígitos. No outro celular, digite o código e toque em **Entrar**. **Partida rápida** procura uma sala pública PvP ou abre uma para esperar outro jogador. As salas rápidas ficam separadas das privadas.
 
@@ -28,7 +36,7 @@ O jogo distribui até oito pontos de coleta conforme você mostra superfícies e
 
 ## Treino com mapeamento automático
 
-No Android, escolha **Treino AR** e depois **Treino autom�tico** ou **AR HARD** e mostre o chão e o espaço à frente. A partida começa automaticamente quando o AR encontra uma posição livre. Os outros soldados entram conforme o espaço permite, até três. Não é preciso tocar em Mapear, nivelar o aparelho ou voltar à posição de partida. Pare de mirar ao se deslocar. Jogue em um ambiente livre e iluminado, longe de escadas e de outras pessoas.
+No Android, escolha **Treino AR** e depois **Treino automático** ou **AR HARD** e mostre o chÃ£o e o espaÃ§o Ã  frente. A partida comeÃ§a automaticamente quando o AR encontra uma posiÃ§Ã£o livre. Os outros soldados entram conforme o espaÃ§o permite, atÃ© trÃªs. NÃ£o Ã© preciso tocar em Mapear, nivelar o aparelho ou voltar Ã  posiÃ§Ã£o de partida. Pare de mirar ao se deslocar. Jogue em um ambiente livre e iluminado, longe de escadas e de outras pessoas.
 
 O AR avalia o piso até dez vezes por segundo. Para confirmar o primeiro plano, procura uma superfície horizontal de pelo menos 0,40 m², normalmente de 1,05 a 2,20 m abaixo da câmera, em três leituras consistentes. Os polígonos de piso adjacentes podem ser combinados. A altura dos olhos de cada soldado fica a 1,64 m do piso. Mesas, assentos e teto classificados são descartados, mas uma superfície elevada sem classificação ainda pode confundir o AR.
 
@@ -94,6 +102,6 @@ O método de editor `Arena.RunE2E` abre a cena do jogo em Play Mode, executa tre
 
 Em Windows, para uma execução autorizada, inicie o editor em baixa prioridade com afinidade de um núcleo, áudio desligado e os argumentos `-batchmode -force-d3d11 -noaudio -disableAudio -job-worker-count 1 -buildTarget Android -projectPath "<pasta do projeto>" -executeMethod Arena.RunE2E -logFile "<caminho do log>"`. O próprio teste encerra o editor. Não passe `-quit` ou `-nographics`. Confira a linha `[E2E] PASS`, o código de saída zero e as imagens em `Logs/`. A simulação não avalia ARCore físico, toques, latência entre aparelhos, reprodução de áudio ou desempenho em Android.
 
-## Verifica��o por modo
+## Verificação por modo
 
-Consulte o [prompt de revis�o e acabamento](SUPER_PROMPT.md). A op��o de ambiente `FSAR_PRIVATE_ONLINE=1` acrescenta ao E2E tr�s salas privadas no servi�o Dingous. Essas partidas usam dois clientes do jogo e uma tentativa de entrada extra no duelo. Por padr�o o teste n�o usa o servidor p�blico.
+Consulte o [prompt de revisão e acabamento](SUPER_PROMPT.md). A opção de ambiente `FSAR_PRIVATE_ONLINE=1` acrescenta ao E2E três salas privadas no serviço Dingous. Essas partidas usam dois clientes do jogo e uma tentativa de entrada extra no duelo. Por padrão o teste não usa o servidor público.

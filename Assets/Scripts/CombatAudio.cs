@@ -9,6 +9,11 @@ public sealed class CombatAudio
     readonly AudioClip[] wounds = { Load("Damage1"), Load("Damage2") };
     readonly AudioClip reload = Load("Reload"), equip = Load("Equip"), cover = Load("Cover");
     readonly AudioClip confirm = Load("Confirm"), eliminate = Load("Eliminate");
+    readonly AudioClip[] cues = { Load("EcoPulse"), Load("EcoAlert"), Load("EcoWin") };
+    public void EcoCue(int index)
+    {
+        if (Enabled && cues[index]) feedback.PlayOneShot(cues[index], .32f);
+    }
     readonly AudioSource right, left, action, feedback;
     readonly AudioSource[] opponents = new AudioSource[8];
     int nextShot, nextWound;

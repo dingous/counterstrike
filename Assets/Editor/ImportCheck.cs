@@ -38,6 +38,10 @@ internal static class ImportCheck
             Validate(layout.Music,layout.Exit,layout.Center(460,400,6));
             Validate(layout.Music,layout.Exit,layout.Center(layout.Compact ? 520 : 750,88));
             cases++;
+            layout = new CombatLayout(safe,height,true);
+            Validate(layout.Info,layout.Music,layout.Exit,layout.Score,layout.Effects,layout.Laser,
+                layout.Health,layout.Ammo,layout.Fire,layout.Pickup,aim);
+            cases++;
         }
         foreach (var (w,h) in new[] { (320,568), (360,800), (720,1280), (1080,2400), (1440,3200),
             (1536,2048), (1600,2560), (1000,1000), (1080,1404) })

@@ -18,6 +18,10 @@ Mostre o piso para ajustar a altura dos soldados. Procure uma segunda pistola em
 
 Requer câmera e aparelho compatível com Google Play Services para RA (ARCore). Jogue em local livre e iluminado. Fique parado e mire somente nos alvos virtuais.
 
+## Notas da versão 0.3.0
+
+Defenda a base por 90 segundos na Operação Eco. Use o pulso para revelar rastros, ative o escudo ou acerte o bot antes do disparo. Experimente o treino com mapeamento automático e o Duelo 1x1 com revanche por acordo entre os jogadores. Em Ajustes, mova o tiro para a esquerda, reduza o movimento ou desative o sangue.
+
 ## Notas da versão 0.2.0
 
 Crie salas online por código ou entre em uma partida rápida. No Wi-Fi, encontre salas automaticamente. Experimente o treino AR HARD, a mira laser e a coleta de uma segunda pistola. Jogue na vertical ou horizontal com novos efeitos de tiro, recarga e impacto.

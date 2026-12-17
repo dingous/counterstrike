@@ -165,6 +165,10 @@ public sealed class Lan : IDisposable
     EndPoint sender = new IPEndPoint(IPAddress.Any, 0);
     int nextId = 1;
     bool disposed;
+    public int ReplayOffer { get; internal set; }
+    public bool AcceptOffer { get; internal set; }
+    public int AcceptedSeq { get; internal set; }
+    public bool OpponentLeft => host && peers.Count == 0;
 
     public Lan(string hostIp)
     {
@@ -247,12 +251,30 @@ public sealed class Lan : IDisposable
                     continue;
                 }
                 if (!input.Read(count, command)) continue;
+                if (game.Over && game.duel)
+                {
+                    // An invitation is scoped to the endpoint of this opponent.
+                    // Never allocate a new seat on the results screen.
+                    foreach (var pair in peers)
+                    {
+                        if (!pair.Value.address.Equals(sender)) continue;
+                        pair.Value.lastSeen = clock.ElapsedMilliseconds;
+                        var guest = game.Find(pair.Key);
+                        if (guest != null && ReplayOffer > 0 && command.shotTick == -ReplayOffer &&
+                            command.seq > guest.seq && command.seq > AcceptedSeq)
+                            AcceptedSeq = command.seq;
+                        break;
+                    }
+                    continue;
+                }
+                if (command.shotTick < 0) continue; // Delayed replay acceptance.
                 int id = Identify((IPEndPoint)sender, game.duel);
                 if (id >= 0) game.Apply(id, command);
             }
             else if (input.Read(count, spare, game.tick))
             {
                 (game, spare) = (spare, game);
+                ReplayOffer = input.Offer;
                 lastUpdate = UnityEngine.Time.time;
             }
         }
@@ -271,7 +293,12 @@ public sealed class Lan : IDisposable
 
     public void Send(Command command)
     {
-        if (!disposed && !host) Transmit(null, output.Write(command));
+        if (disposed || host) return;
+        int tick = command.shotTick;
+        if (AcceptOffer && ReplayOffer > 0) command.shotTick = -ReplayOffer;
+        int length = output.Write(command);
+        command.shotTick = tick;
+        Transmit(null, length);
     }
 
     public void Broadcast(Match game)
@@ -279,7 +306,7 @@ public sealed class Lan : IDisposable
         if (disposed || !host) return;
         game.Record();
         if (peers.Count == 0) return;
-        int length = output.Write(game);
+        int length = output.Write(game, ReplayOffer);
         foreach (var p in game.players)
         {
             if (p.id <= 0 || !peers.TryGetValue(p.id, out var peer)) continue;

@@ -38,7 +38,7 @@ public sealed partial class Arena
     {
         if (!Application.isBatchMode || !SessionState.GetBool(TestKey,false)) return;
         Debug.Log("[E2E] Scene loaded");
-        deadline = EditorApplication.timeSinceStartup + 135;
+        deadline = EditorApplication.timeSinceStartup + 200;
         EditorApplication.update += GuardTime;
         EditorApplication.update += StartDriver;
     }
@@ -193,6 +193,13 @@ public sealed partial class Arena
             limit=Time.unscaledTime+4;
             while (peer.hp==100 && Time.unscaledTime<limit) yield return null;
             Check(peer.hp==66 && game.Find(peer.game.you).hp==66,"online duel host hits client");
+            game.Find(0).score=5;
+            game.winner=0;
+            game.dirty=true;
+            limit=Time.unscaledTime+6;
+            while (!peer.game.Over && Time.unscaledTime<limit) yield return null;
+            Check(peer.game.winner==0,"online X1 final result");
+            foreach (var step in ReplayScenario("online")) yield return step;
         }
         peer.Leave();
         Leave();
@@ -246,11 +253,71 @@ public sealed partial class Arena
         int finalTrigger = peer.input.trigger;
         peer.Fire();
         Check(peer.input.trigger==finalTrigger,"X1 winner cannot shoot after the match");
+        foreach (var step in ReplayScenario("LAN")) yield return step;
         peer.Leave();
         Leave();
         yield return null;
         Check(game==null && peer.game==null && actors.Count==0 && peer.actors.Count==0,
             "X1 arena and client cleaned up");
+    }
+
+    IEnumerable ReplayScenario(string network)
+    {
+        RequestReplay();
+        yield return new WaitForSeconds(.45f);
+        Check(game.Over && peer.game.Over,network+" replay waits for both players");
+        peer.RequestReplay();
+        float end = Time.unscaledTime+16;
+        while (Time.unscaledTime<end && (game==null || peer.game==null || game.Over ||
+            peer.game.Over || game.players.Count!=2 || peer.game.you<=0 || peer.game.players.Count!=2))
+            yield return null;
+        Check(game!=null && peer.game!=null && !game.Over && !peer.game.Over &&
+            game.players.Count==2 && peer.game.players.Count==2 && game.Find(0).station==4 &&
+            game.Find(0).hp==100 && peer.game.Find(0).score==0 && game.Find(peer.game.you).shots==0,
+            network+" replay swaps sides and resets scores, damage and shots");
+        peer.Fire();
+        end=Time.unscaledTime+4;
+        while (Time.unscaledTime<end && peer.game.Find(0).hp==100) yield return null;
+        Check(game.Find(0).hp==66 && peer.game.Find(0).hp==66,network+" replay damage mirrored");
+    }
+
+    IEnumerable EcoScenario()
+    {
+        Begin(14,null);
+        yield return null;
+        var eco=game.eco;
+        Fire();
+        Check(eco.paused && eco.remaining==90 && !CanCollect && input.trigger==0,"Eco waits for readiness");
+        StartEco();
+        yield return new WaitForSeconds(3.3f);
+        Check(eco.attacker<0 && eco.Warning(eco.attacker)>0,"Eco warns before damage");
+        view.Cam.transform.LookAt(actors[eco.attacker].position-Vector3.up*.35f);
+        Fire();
+        yield return new WaitForSeconds(.35f);
+        Check(eco.interruptions==1 && eco.integrity==3,"Eco shot interrupts attack");
+        game.Advance(12,null);
+        Check(eco.energy==1 && eco.UseShield() && !eco.UsePulse(),"Eco spends one energy only");
+        game.Advance(2,null);
+        Check(eco.blocks==1 && eco.integrity==3 && eco.shield==0,"Eco shield absorbs once");
+        for(int i=0;i<3;i++){ game.Advance(5,null); game.Advance(2,null); }
+        yield return null;
+        Check(eco.done && !eco.won && game.Over && eco.integrity==0,"Eco transmitter defeated");
+        view.Cam.transform.rotation=Quaternion.identity;
+        ReplayEco();
+        yield return null;
+        Check(game.eco.paused && game.eco.integrity==3 && game.eco.blocks==0,"Eco restart clears previous run");
+        StartEco();
+        eco=game.eco;
+        for (int i=0;i<90;i++)
+        {
+            game.Advance(1,null);
+            if (eco.attacker!=0) eco.Interrupt(eco.attacker);
+            if (i==30) Check(eco.energy==2 && eco.UsePulse() && !eco.UsePulse(),"Eco pulse and energy cap");
+        }
+        yield return null;
+        Check(game.Over && game.winner==0 && eco.won && eco.remaining==0,"Eco survives 90 simulated seconds");
+        Leave();
+        yield return null;
     }
 
     IEnumerable ExploreAndMap()
@@ -357,6 +424,7 @@ public sealed partial class Arena
         cam.rotation = Quaternion.identity;
         yield return null;
         Check(actors.Count==0 && game==null && !weapon.gameObject.activeSelf,"training closes");
+        foreach (var step in EcoScenario()) yield return step;
         Begin(2,"bad-ip");
         Check(game==null && !string.IsNullOrEmpty(error),"invalid host rejected");
 

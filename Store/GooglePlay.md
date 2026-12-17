@@ -1,5 +1,14 @@
 # First Shoot AR no Google Play
 
+## Versão 0.3.0 (código 3) · 17 de dezembro de 2026
+
+O Google Play confirmou o envio de uma mudança para revisão em **Teste fechado – Alpha**. A tela indicou **Alterações em análise**, com lançamento completo para os testadores elegíveis após aprovação. Na consulta, a 0.2.0 continuava disponível. A cobertura de 1.816 telefones e 234 tablets foi mantida.
+
+- AAB ARM64 validado com bundletool e assinatura conferida com a chave de upload anterior. SHA-256 `3ABFAEAAB7E463D775910AECADDD05DD336412A8B465F2BAD761C59EF95E9600`.
+- Símbolos nativos conferidos com as duas bibliotecas e anexados à versão no Console. O único aviso foi sobre a ausência do arquivo de desofuscação R8/ProGuard.
+- O E2E silencioso no Unity passou em 124 verificações. Incluiu a missão Eco com tempo acelerado em parte dos cenários, duelo e revanche com dois clientes simulados em UDP local e no serviço online, PvP, híbrido, entrada e saída de exploração e profundidade simulada em AR HARD. Para a revanche online o teste definiu o resultado final após tiros nas duas direções. O duelo local percorreu as cinco eliminações.
+- A validação incluiu 90 combinações do HUD, importação e scripts Android. Evidências locais em `Build/E2E-3`. Permanecem sem medição nesta versão o desempenho sustentado no aparelho, a coleta física, a patrulha entre cômodos reais e o duelo entre duas pessoas em celulares distintos.
+
 ## Versão 0.2.0 (código 2) · 17 de dezembro de 2026
 
 O Google Play confirmou uma mudança enviada para revisão na faixa de teste fechado Alpha, com lançamento para 100% dos testadores elegíveis após aprovação. A versão 1 já aparecia disponível para os testadores selecionados. A cobertura permaneceu em 1.816 modelos de telefone e 234 de tablet.

@@ -7,6 +7,7 @@ public sealed partial class Arena
     static readonly Color Dark = new Color32(10,20,30,226);
     GUIStyle type;
     float scale;
+    readonly EcoView ecoView = new EcoView();
 
     void Panel(Rect rect, Color color, float radius = 12)
     {
@@ -30,9 +31,41 @@ public sealed partial class Arena
         return GUI.Button(rect, GUIContent.none, GUIStyle.none);
     }
 
+    void DrawEcoReady(CombatLayout layout)
+    {
+        Panel(layout.Center(510,376,14),Dark);
+        Caption(layout.Center(482,46,-135),"OPERAÇÃO ECO   •   90 s",28,Cyan);
+        Caption(layout.Center(470,70,-70),"Proteja o transmissor. Acerte o bot durante o aviso para interromper o ataque.",21,Color.white);
+        Caption(layout.Center(460,42,-2),"PULSO   •   Veja pegadas por 3 s.",19,Cyan);
+        Caption(layout.Center(460,42,42),"ESCUDO   •   Bloqueie um impacto em 5 s.",19,Color.white);
+        Caption(layout.Center(480,40,85),game.cover?.UsesDepth == true ?
+            "Fique parado. Você ganha energia a cada 15 s." :
+            "Só piso, sem cobertura real. Fique parado.",17,Red);
+        if (Button(layout.Center(438,66,144),"INICIAR MISSÃO",Cyan,Dark)) StartEco();
+    }
+
+    void DrawEcoResult(CombatLayout layout, EcoMission eco)
+    {
+        Panel(layout.Center(510,392,14),Dark);
+        Caption(layout.Center(488,54,-138),eco.won ? "TRANSMISSOR PROTEGIDO" :
+            "TRANSMISSOR PERDIDO",27,eco.won ? Cyan : Red);
+        Caption(layout.Center(482,46,-84),
+            $"INTEGRIDADE   {eco.integrity}/3     •     {Mathf.FloorToInt(EcoMission.Duration-eco.remaining)} s",20,Color.white);
+        Caption(layout.Center(482,42,-35),
+            $"Interrupções   {eco.interruptions}     •     Bloqueios   {eco.blocks}",19,Cyan);
+        Caption(layout.Center(470,64,20),eco.integrity == 3 ?
+            "Defesa perfeita. O transmissor ficou intacto." : eco.blocks == 0 ?
+            "Ative o escudo durante o aviso para bloquear um impacto." :
+            "Acerte o atacante durante o aviso para poupar energia.",18,Color.white);
+        if (Button(layout.Center(438,60,94),"JOGAR DE NOVO",Cyan,Dark)) ReplayEco();
+        else if (Button(layout.Center(438,60,164),"VOLTAR AO MENU",Color.white,Dark)) Leave();
+    }
+
     void OnGUI()
     {
-        var layout = new CombatLayout(Screen.safeArea, Screen.height);
+        if (game?.eco == null) ecoView.Clear();
+        if (Menu.Options) { DrawOptions(); return; }
+        var layout = new CombatLayout(Screen.safeArea, Screen.height, leftHand);
         float s = scale = layout.Scale;
         if (s <= 0) return;
         if (exploring) { DrawLoot(layout); return; }
@@ -55,7 +88,8 @@ public sealed partial class Arena
         float elapsed = Time.unscaledTime - deathStart;
         bool dying = me != null && me.hp == 0 && (!game.Over || elapsed < Pilot.ReturnDelay);
         float death = dying ? Mathf.Clamp(elapsed / Pilot.ReturnDelay,.001f,1) : 0;
-        ImpactFX.Draw(death, Mathf.Max(0, (hurt-.5f)/.45f), kick, view.Cam, LeftShot ? offhand : weapon);
+        ImpactFX.Draw(blood ? death : 0, blood ? Mathf.Max(0, (hurt-.5f)/.45f) : 0,
+            reduceMotion ? 0 : kick, view.Cam, LeftShot ? offhand : weapon);
         if (Button(layout.Music,music ? "MÚSICA ON" : "MÚSICA OFF",Dark,Color.white,17))
         {
             music = !music;
@@ -67,6 +101,9 @@ public sealed partial class Arena
             Leave();
             return;
         }
+        var eco = game.eco;
+        if (eco?.done == true) { DrawEcoResult(layout,eco); return; }
+        if (eco?.paused == true && CanPlay) { DrawEcoReady(layout); return; }
         if (!game.Over && !dying && Button(layout.Effects,effects.Enabled ? "SOM ON" : "SOM OFF",
             Dark,effects.Enabled ? Cyan : Color.white,17)) effects.Toggle();
         if (dying)
@@ -86,6 +123,7 @@ public sealed partial class Arena
             int row = 0;
             foreach (var p in game.players)
                 Caption(Center(390,28,-106+row++*28),$"{p.Name}{(p == me ? "   (você)" : "")}     /     {p.score} de 5",20,p==me ? Cyan : Color.white);
+            if (game.duel) DrawReplay(layout);
             if (Button(Center(320,58,155),"VOLTAR AO MENU",Cyan,Dark)) Leave();
             return;
         }
@@ -100,14 +138,23 @@ public sealed partial class Arena
                 "PAUSA  •  Estabilize a câmera para recuperar a profundidade.",20,Color.white);
             return;
         }
-        var info = layout.Info;
-        Panel(info,Dark);
-        Caption(new Rect(info.x,info.y,info.width,info.height/2),address + "   /   " + me.Name,17,Cyan);
-        Caption(new Rect(info.x,info.center.y,info.width,info.height/2),view.Room.FloorStatus,15,Color.white);
-        DrawLaser(layout.Laser, x, y, s);
         var score = layout.Score;
-        Panel(score,Dark);
-        Caption(score,$"BAIXAS   {me.score} / 5     •     {game.players.Count} EM JOGO",18,Color.white);
+        if (eco != null)
+        {
+            ecoView.leftHand = leftHand;
+            ecoView.depth = game.cover?.UsesDepth == true ? view.Room : null;
+            ecoView.Draw(eco,view.Cam,ecoTransmitter,actors,layout.Safe);
+        }
+        else
+        {
+            var info = layout.Info;
+            Panel(info,Dark);
+            Caption(new Rect(info.x,info.y,info.width,info.height/2),address + "   /   " + me.Name,17,Cyan);
+            Caption(new Rect(info.x,info.center.y,info.width,info.height/2),view.Room.FloorStatus,15,Color.white);
+            Panel(score,Dark);
+            Caption(score,$"BAIXAS   {me.score} / 5     •     {game.players.Count} EM JOGO",18,Color.white);
+        }
+        DrawLaser(layout.Laser, x, y, s);
         if (game.players.Count == 1)
         {
             Panel(Center(440,62,0),Dark);
@@ -133,14 +180,18 @@ public sealed partial class Arena
                 tag.Overlaps(layout.Laser) || tag.Overlaps(layout.Effects) ||
                 tag.Overlaps(layout.Fire) || tag.Overlaps(layout.Pickup)) continue;
             tag.x = Mathf.Clamp(tag.x,left,right-tag.width);
-            Panel(tag,Dark,5);
-            Caption(tag,p.Name,16,tint);
+            bool threat = eco?.attacker == p.id;
+            Panel(tag,threat ? Red : Dark,5);
+            Caption(tag,threat ? "!  " + p.Name : p.Name,16,threat ? Dark : tint);
             Panel(new Rect(tag.x,tag.yMax-3*s,tag.width*p.hp/100f,3*s),tint,1);
         }
-        var vitals = layout.Health;
-        Panel(vitals,Dark);
-        Caption(vitals,"VIDA    " + hp,25,hp<=34 ? Red : Color.white);
-        Panel(new Rect(vitals.x+12*s,vitals.yMax-12*s,(vitals.width-24*s)*hp/100f,5*s),hp<=34 ? Red : Cyan,2);
+        if (eco == null)
+        {
+            var vitals = layout.Health;
+            Panel(vitals,Dark);
+            Caption(vitals,"VIDA    " + hp,25,hp<=34 ? Red : Color.white);
+            Panel(new Rect(vitals.x+12*s,vitals.yMax-12*s,(vitals.width-24*s)*hp/100f,5*s),hp<=34 ? Red : Cyan,2);
+        }
         var ammo = layout.Ammo;
         if (Button(ammo,me.reload>0 ? "RECARREGANDO" : $"{me.ammo} / 17\nRECARREGAR",Dark,Cyan,18)) Reload();
         var fire = layout.Fire;
@@ -181,6 +232,6 @@ public sealed partial class Arena
             Panel(banner,Dark);
             Caption(banner,damageText,19,Red);
         }
-        DrawLoot(layout);
+        if (eco == null) DrawLoot(layout);
     }
 }

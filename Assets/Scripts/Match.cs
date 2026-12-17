@@ -38,6 +38,7 @@ public class Match
     public bool duel;
     [NonSerialized] public bool dirty;
     [NonSerialized] public HardCover cover;
+    [NonSerialized] public EcoMission eco;
     // Ring of recently transmitted positions. Never let a hit cross a respawn.
     struct Pose
     {
@@ -77,7 +78,7 @@ public class Match
 
     public void Apply(int id, Command cmd)
     {
-        if (Over || cmd == null || cmd.seq <= 0 || !(cmd.lean.sqrMagnitude <= 1)) return;
+        if (Over || eco?.paused == true || cmd == null || cmd.seq <= 0 || !(cmd.lean.sqrMagnitude <= 1)) return;
         var p = Find(id) ?? Join(id);
         if (p == null || cmd.seq <= p.seq) return;
         p.seen = Time.time;
@@ -166,14 +167,20 @@ public class Match
         attacker.dealt = target.loss = Mathf.Min(target.hp, amount);
         target.hp -= target.loss;
         attacker.remaining = target.hp;
+        eco?.Interrupt(target.id);
         if (target.hp > 0) return;
         target.respawn = Pilot.ReturnDelay;
-        if (++attacker.score >= 5) winner = attacker.id;
+        if (++attacker.score >= 5 && eco == null) winner = attacker.id;
     }
 
     public void Advance(float dt, Lan lan, bool online = false)
     {
-        if (Over) return;
+        if (Over || eco?.paused == true) return;
+        if (eco != null)
+        {
+            eco.Tick(dt);
+            if (eco.won) { winner = 0; dirty = true; return; }
+        }
         for (int i = players.Count - 1; i >= 0; i--)
         {
             var p = players[i];
@@ -201,16 +208,29 @@ public class Match
             }
             if (p.reload > 0 && (p.reload -= dt) <= 0) p.ammo = 17;
             if (p.id >= 0) continue;
+            bool ready = true;
+            bool aiming = eco?.attacker == p.id;
             if (cover != null)
             {
-                if (!cover.MoveAndAim(p, dt)) continue;
+                ready = cover.MoveAndAim(p, dt, aiming);
+                if (eco != null && ready) ready = cover.InSight(p);
             }
-            else
+            else if (!aiming)
             {
-                float phase = Time.time * 1.25f + p.station;
-                p.pos = p.Home + p.Facing * new Vector3(.55f * Mathf.Sin(phase), 0, 0);
+                float phase = (eco == null ? Time.time : EcoMission.Duration - eco.remaining) * 1.25f + p.station;
+                var goal = p.Home + p.Facing * new Vector3(.55f * Mathf.Sin(phase), 0, 0);
+                // Ease back into the side step after holding a two-second warning.
+                p.pos = eco == null ? goal : Vector3.MoveTowards(p.pos, goal, .92f * dt);
             }
-            if (p.cooldown > 0) continue;
+            if (eco != null)
+            {
+                if (!eco.Attack(p, ready && p.cooldown <= 0, dt)) continue;
+                p.shots++;
+                dirty = true;
+                if (eco.done) { winner = p.id; return; }
+                continue;
+            }
+            if (!ready || p.cooldown > 0) continue;
             p.cooldown = UnityEngine.Random.Range(1.3f, 2.5f);
             Pilot target = null;
             int count = 0;

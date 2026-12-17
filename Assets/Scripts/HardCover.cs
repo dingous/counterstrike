@@ -57,6 +57,15 @@ public sealed class HardCover
     public bool Visible(Pilot bot) => Supported(bot) && Clear(World(bot.pos));
     public bool Supported(Pilot bot) => bots[-bot.id-1].placed;
 
+    // Even floor-only play must give the player a visible target to interrupt.
+    public bool InSight(Pilot bot)
+    {
+        var eye = World(bot.pos);
+        if (camera == null) return room.InView(eye);
+        var at = camera.WorldToViewportPoint(eye);
+        return at.z > 0 && at.x > .04f && at.x < .96f && at.y > .08f && at.y < .92f;
+    }
+
     bool Spawn(int index, Camera cam)
     {
         var observer = room.CameraPosition;
@@ -200,7 +209,7 @@ public sealed class HardCover
         return true;
     }
 
-    public bool MoveAndAim(Pilot bot, float dt)
+    public bool MoveAndAim(Pilot bot, float dt, bool holdAim = false)
     {
         int index = -bot.id-1;
         ref var b = ref bots[index];
@@ -216,7 +225,7 @@ public sealed class HardCover
             b.seekCover = true;
             b.wait = 0;
         }
-        if (!b.travelling && (b.wait -= dt) <= 0)
+        if (!holdAim && !b.travelling && (b.wait -= dt) <= 0)
         {
             b.travelling = Plan(index,ref b);
             b.wait = .35f;
