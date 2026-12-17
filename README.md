@@ -10,6 +10,12 @@ Protótipo de tiro em primeira pessoa para Android com ARCore. A câmera mostra 
 4. Gire o aparelho para mirar. Os soldados com identificação coral são bots. Os drones ciano representam outros jogadores. Toque em **Tiro** para disparar e no contador para recarregar. O carregador tem 17 disparos. A recarga automática leva 1,4 s. Três acertos eliminam um adversário com vida cheia. O retorno leva 2,5 s.
 5. No Editor, arraste com o botão direito para mirar, use espaço para disparar e R para recarregar. A simulação usa fundo sólido.
 
+## Chão em tempo real
+
+No Android, mostre o piso devagar e volte a mirar à frente. O jogo procura superfícies horizontais próximas de pelo menos 0,8 m², entre 1,05 e 2,05 m abaixo da câmera. A leitura ocorre até dez vezes por segundo. Depois de várias leituras consistentes, aparece **CHÃO DETECTADO** e a altura se ajusta gradualmente durante a partida. Uma superfície elevada e ampla pode ser confundida com o piso.
+
+O treino, o PvP e a sala **Jogadores + bots** funcionam mesmo sem detectar o piso. Antes da primeira leitura, a altura de referência é 1,64 m. Se perder o piso, o jogo mantém a última altura e avisa na tela. Cada aparelho faz a própria medição. A sala recebe apenas o deslocamento do jogador, sem o mapa da casa. A correção usa o mesmo limite de 42 cm do movimento na arena comum, então manter o celular muito baixo pode deixar os pés dos bots fora do piso. As coberturas por profundidade ficam no treino HARD.
+
 ## AR HARD no treino individual
 
 Escolha **AR HARD • COBERTURA** em um Android compatível com [ARCore Depth](https://developers.google.com/ar/develop/unity-arf/depth/developer-guide). Em um espaço iluminado, fique parado e mova lentamente o celular para mostrar o chão e a borda de uma parede ou de um móvel alto. Enquadre também a abertura ao lado. O número na mira indica a distância estimada em metros. Nivele o celular e toque em **Mapear e jogar**.
@@ -32,7 +38,7 @@ Os dois celulares precisam da mesma versão do jogo. O protocolo binário AFS2 s
 
 O anfitrião calcula acertos, cadência, vida, retorno e resultado. Os clientes enviam direção, deslocamento relativo limitado a 42 cm, comandos e números de sequência. A rede não transmite imagens da câmera. O protocolo UDP não tem autenticação nem criptografia. Use somente em rede confiável. A sala termina quando o anfitrião sai.
 
-Cada jogador vê a arena virtual calibrada pela própria direção inicial. Os soldados se orientam para a câmera de cada participante. Não há âncora física compartilhada, detecção de pessoas, oclusão por paredes reais, pareamento pela internet ou servidor externo. Os bots se deslocam lateralmente e atacam jogadores por probabilidade. A área de acerto aproxima cabeça, tronco e pernas. Os pés ficam 1,64 m abaixo da posição inicial da câmera, sem detecção do piso. Inicie outra partida pelo menu para recalibrar.
+Cada jogador vê a arena virtual calibrada pela própria direção inicial. Os soldados se orientam para a câmera de cada participante. Nas salas de rede não há âncora física compartilhada, detecção de pessoas, oclusão por paredes reais, pareamento pela internet ou servidor externo. Os bots se deslocam lateralmente e atacam jogadores por probabilidade. A área de acerto aproxima cabeça, tronco e pernas. Inicie outra partida pelo menu para recalibrar a direção.
 
 O projeto usa o renderizador integrado e Input Manager legado. A configuração de XR pode ser reaplicada pelo menu **Tools > Arena > Configurar ARCore**. O método de Editor `ImportCheck.Validate` confere a malha e o material e compila os scripts Android em Library/ArenaScripts sem criar APK. A validação em aparelhos físicos deve incluir permissão da câmera, rastreamento, enquadramento e partidas entre dispositivos.
 

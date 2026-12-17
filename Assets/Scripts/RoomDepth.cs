@@ -16,12 +16,18 @@ public sealed class RoomDepth
     Quaternion sampleRotation = Quaternion.identity;
     Matrix4x4 projection;
     public bool Running { get; private set; }
+    public bool HasFloor { get; private set; }
+    float floorY = 0, floorSeen = -10;
+    public string FloorStatus => !HasFloor ? "CHÃO • MOSTRE O PISO" :
+        Time.unscaledTime - floorSeen > 1f ? "CHÃO • ÚLTIMA ALTURA" : "CHÃO DETECTADO";
     public bool Fresh => Running && Time.unscaledTime - last < .22f &&
         (cam.transform.position - samplePosition).sqrMagnitude < .01f &&
         Quaternion.Angle(cam.transform.rotation, sampleRotation) < 7f;
 #if UNITY_ANDROID && !UNITY_EDITOR
     readonly AROcclusionManager occlusion;
     readonly ARPlaneManager planes;
+    float nextFloor, candidateY;
+    int confirmations;
     float next;
     int decimetres;
     Matrix4x4 uv;
@@ -43,7 +49,6 @@ public sealed class RoomDepth
 #if UNITY_ANDROID && !UNITY_EDITOR
         planes = rig.AddComponent<ARPlaneManager>();
         planes.requestedDetectionMode = PlaneDetectionMode.Horizontal;
-        planes.enabled = false;
         occlusion = cam.gameObject.AddComponent<AROcclusionManager>();
         occlusion.requestedEnvironmentDepthMode = EnvironmentDepthMode.Disabled;
         occlusion.enabled = false;
@@ -62,7 +67,6 @@ public sealed class RoomDepth
         decimetres = -1;
         mapped = false;
         previous = -1;
-        planes.enabled = on;
         occlusion.requestedEnvironmentDepthMode = on ? EnvironmentDepthMode.Fastest : EnvironmentDepthMode.Disabled;
         occlusion.enabled = on;
         // No further occlusion frames arrive to clear ARCore's material keyword after stopping.
@@ -72,6 +76,15 @@ public sealed class RoomDepth
 
     public void Refresh(bool tracking)
     {
+#if UNITY_ANDROID && !UNITY_EDITOR
+        // Plane tracking also runs in LAN rooms and on phones without Depth.
+        if (!tracking) confirmations = 0;
+        else if (Time.unscaledTime >= nextFloor)
+        {
+            nextFloor = Time.unscaledTime + .1f;
+            RefreshFloor();
+        }
+#endif
         if (!Running) return;
         if (!tracking) { last = -10; return; }
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -114,22 +127,50 @@ public sealed class RoomDepth
 #endif
     }
 
-    // Only trust large horizontal surfaces below the phone, never a tabletop near eye level.
-    public float EyeOffset(Vector3 origin)
-    {
+    public float EyeOffset(Vector3 origin) => HasFloor ? floorY + Pilot.EyeHeight - origin.y : 0;
+
 #if UNITY_ANDROID && !UNITY_EDITOR
-        float height = 0;
+    void RefreshFloor()
+    {
+        var phone = cam.transform.position;
+        float lowest = float.PositiveInfinity;
         foreach (var plane in planes.trackables)
         {
             if (plane.trackingState != TrackingState.Tracking || plane.alignment != PlaneAlignment.HorizontalUp ||
-                plane.size.x * plane.size.y < .8f || plane.subsumedBy != null) continue;
-            float h = origin.y - plane.transform.position.y;
-            if (h > 1.05f && h < 2.05f) height = Mathf.Max(height, h);
+                plane.subsumedBy != null || plane.normal.y < .98f) continue;
+            float y = plane.center.y;
+            float h = phone.y - y;
+            if (h < 1.05f || h > 2.05f || y >= lowest) continue;
+            // Reject distant surfaces and small polygons with a large bounding box.
+            var local = plane.transform.InverseTransformPoint(phone);
+            if (Mathf.Abs(local.x - plane.centerInPlaneSpace.x) > plane.extents.x + 1.5f ||
+                Mathf.Abs(local.z - plane.centerInPlaneSpace.y) > plane.extents.y + 1.5f) continue;
+            var polygon = plane.boundary;
+            if (!polygon.IsCreated || polygon.Length < 3) continue;
+            float twiceArea = 0;
+            var a = polygon[polygon.Length - 1];
+            foreach (var b in polygon)
+            {
+                twiceArea += a.x * b.y - a.y * b.x;
+                a = b;
+            }
+            if (Mathf.Abs(twiceArea) >= 1.6f) lowest = y;
         }
-        if (height > 0) return 1.64f - height;
-#endif
-        return 0;
+        if (float.IsInfinity(lowest)) { confirmations = 0; return; }
+        if (confirmations == 0 || Mathf.Abs(lowest - candidateY) > .05f)
+        {
+            candidateY = lowest;
+            confirmations = 1;
+            return;
+        }
+        candidateY = Mathf.Lerp(candidateY, lowest, .35f);
+        bool largeChange = HasFloor && Mathf.Abs(candidateY - floorY) > .18f;
+        if (++confirmations < (largeChange ? 12 : 3)) return;
+        if (!HasFloor || Mathf.Abs(floorY - candidateY) > .008f) floorY = candidateY;
+        HasFloor = true;
+        floorSeen = Time.unscaledTime;
     }
+#endif
 
     // Return distance along the firing ray, not optical-axis depth.
     public float Range(Vector3 point)

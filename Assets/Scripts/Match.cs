@@ -7,6 +7,7 @@ using UnityEngine;
 [Serializable]
 public class Pilot
 {
+    public const float EyeHeight = 1.64f;
     public int id, station, hp = 100, ammo = 17, score, hits, shots;
     public int taken, attacker, loss, victim, dealt, remaining, life;
     public float reload, respawn;
@@ -148,7 +149,7 @@ public class Match
 
         Vector3 offset = direction * distance - delta;
         if (offset.sqrMagnitude <= .16f * .16f) return true;
-        if (offset.y > -.12f || offset.y < -1.64f) return false;
+        if (offset.y > -.12f || offset.y < -Pilot.EyeHeight) return false;
         float halfWidth = offset.y >= -.88f ? .26f : .19f;
         return offset.x * offset.x + offset.z * offset.z <= halfWidth * halfWidth;
     }

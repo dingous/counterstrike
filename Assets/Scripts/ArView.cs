@@ -18,7 +18,7 @@ public sealed class ArView : MonoBehaviour
         ARSessionState.Unsupported => "AR indisponível neste aparelho.",
         ARSessionState.NeedsInstall => "Instale os Serviços do Google Play para RA.",
         ARSessionState.Installing => "Instalando os serviços de RA…",
-        ARSessionState.SessionTracking => "RA pronta",
+        ARSessionState.SessionTracking => Room.FloorStatus,
         _ => UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Camera)
             ? "Mova o celular lentamente em um ambiente iluminado."
             : "Permita o acesso à câmera nas configurações do Android."

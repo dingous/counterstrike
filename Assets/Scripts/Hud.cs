@@ -89,7 +89,8 @@ public sealed partial class Arena
         }
         var info = new Rect(left+14*s,top+14*s,298*s,52*s);
         Panel(info,Dark);
-        Caption(info,address + "   /   " + me.Name,19,Cyan);
+        Caption(new Rect(info.x,info.y,info.width,27*s),address + "   /   " + me.Name,17,Cyan);
+        Caption(new Rect(info.x,info.y+26*s,info.width,24*s),view.Room.FloorStatus,15,Color.white);
         var score = new Rect(x-144*s,top+14*s,288*s,52*s);
         Panel(score,Dark);
         Caption(score,$"BAIXAS   {me.score} / 5     •     {game.players.Count} EM JOGO",18,Color.white);

@@ -21,7 +21,7 @@ public sealed class BotView : MonoBehaviour
         bot.previous = p.pos;
         var model = new GameObject("Soldier").transform;
         model.SetParent(bot.transform,false);
-        model.localPosition = Vector3.down * 1.64f;
+        model.localPosition = Vector3.down * Pilot.EyeHeight;
         bool scout = p.id == -2;
         model.localScale = Vector3.one * (scout ? .92f : .907f);
         var mesh = Resources.Load<Mesh>("Operators");

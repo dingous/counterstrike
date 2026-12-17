@@ -24,7 +24,7 @@ public sealed partial class Arena : MonoBehaviour
     AudioSource defeat;
     bool music;
     string error, address;
-    float scanStarted;
+    float scanStarted, floorOffset;
     bool OutsideRoom => (view.Cam.transform.position - origin).sqrMagnitude > .42f * .42f;
     bool CanPlay => view.Ready && (game?.cover == null || (view.Room.Fresh && !OutsideRoom));
 
@@ -111,6 +111,7 @@ public sealed partial class Arena : MonoBehaviour
         address = client ? ip : mode == 0 ? "TREINO" : LocalIP();
         heading = Quaternion.LookRotation(forward);
         origin = cam.position;
+        floorOffset = view.Room.EyeOffset(origin);
         game = new Match();
         input = new Command();
         kick = marker = hurt = nextSync = nextFire = hits = taken = 0;
@@ -157,13 +158,25 @@ public sealed partial class Arena : MonoBehaviour
 
     void OnDestroy() => lan?.Dispose();
 
+    Vector3 PlayerDisplacement(Vector3 displacement)
+    {
+        const float radius = .42f;
+        if (game.cover != null || !view.Room.HasFloor)
+            return Vector3.ClampMagnitude(displacement, radius);
+
+        // Keep the same displacement for rendering, the host and the captured shot.
+        // Reserve vertical space first within the existing network movement limit.
+        float y = Mathf.Clamp(displacement.y - floorOffset, -radius, radius);
+        displacement.y = 0;
+        displacement = Vector3.ClampMagnitude(displacement, Mathf.Sqrt(Mathf.Max(0, radius*radius - y*y)));
+        displacement.y = y;
+        return displacement;
+    }
+
     void Update()
     {
-        if (view.Room.Running)
-        {
-            view.Room.Refresh(view.Ready);
-            if (game == null && Input.GetKeyDown(KeyCode.Escape)) Leave();
-        }
+        view.Room.Refresh(view.Ready);
+        if (view.Room.Running && game == null && Input.GetKeyDown(KeyCode.Escape)) Leave();
         if (game == null) return;
         if (Input.GetKeyDown(KeyCode.Escape)) { Leave(); return; }
         if (lan != null && !game.Over) lan.Poll(ref game, ref lastUpdate);
@@ -181,7 +194,8 @@ public sealed partial class Arena : MonoBehaviour
         input.seq++;
         var local = game.Find(game.you);
         if (local != null) input.life = local.life;
-        input.lean = Vector3.ClampMagnitude(inverse * (cam.transform.position - origin), .42f);
+        floorOffset = Mathf.MoveTowards(floorOffset, view.Room.EyeOffset(origin), .28f * Time.deltaTime);
+        input.lean = PlayerDisplacement(inverse * (cam.transform.position - origin));
         bool ready = CanPlay;
         if (ready && !game.Over)
         {
@@ -192,6 +206,9 @@ public sealed partial class Arena : MonoBehaviour
         {
             if (ready) game.Apply(0, input);
             else if (game.cover != null) local.trigger = input.trigger;
+            if (ready && game.cover != null)
+                foreach (var bot in game.players)
+                    if (bot.id < 0) game.cover.AlignFloor(bot, floorOffset);
             if (lan != null || ready) game.Advance(Time.deltaTime, lan);
         }
         if (lan != null && (game.dirty || Time.time >= nextSync))

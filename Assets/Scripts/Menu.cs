@@ -159,7 +159,7 @@ public static class Menu
         Fill(Box(24, 519, 1072, 65), Ink, 13);
         bool failed = !string.IsNullOrEmpty(error);
         Text(Box(40, 519, 1040, 65), failed ? error :
-            "Em área livre, fique parado. Aponte à frente, na altura dos olhos, para centralizar ao iniciar.",
+            "Em área livre, mostre o chão devagar. Depois mire à frente na altura dos olhos e fique parado.",
             21, failed ? Coral : Ice, false, TextAnchor.MiddleCenter);
 
         if (choice >= 0)

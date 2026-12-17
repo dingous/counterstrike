@@ -104,6 +104,12 @@ public sealed class HardCover
 
     public void Place(Pilot bot) => bot.pos = lanes[-bot.id-1].hide;
 
+    public void AlignFloor(Pilot bot, float offset)
+    {
+        ref Lane lane = ref lanes[-bot.id-1];
+        lane.hide.y = lane.peek.y = bot.pos.y = home.y + offset;
+    }
+
     public void Capture(Vector3 eye, Vector3 aim)
     {
         ShotRange = room.Fresh ? Mathf.Max(0, room.Range(eye + aim * 3f) - .075f) : 0;
