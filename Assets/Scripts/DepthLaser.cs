@@ -51,9 +51,8 @@ public sealed partial class Arena
         rangeLabel = $"{dm/10},{dm%10} m";
     }
 
-    void DrawLaser(float right, float top, float x, float y, float s)
+    void DrawLaser(Rect toggle, float x, float y, float s)
     {
-        var toggle = new Rect(right-174*s, top+74*s, 160*s, 46*s);
         if (Button(toggle, laserEnabled ? "LASER ON" : "LASER OFF", Dark, laserEnabled ? Red : Color.white, 17))
         {
             laserEnabled = !laserEnabled;

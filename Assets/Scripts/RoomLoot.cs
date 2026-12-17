@@ -150,8 +150,8 @@ public sealed partial class Arena
             float reload = game?.Find(game.you)?.reload ?? 0;
             float dip = reload > 0 ? 1 - reload / 1.4f : 0;
             bool left = !preview && LeftShot;
-            Actors.AnimateWeapon(weapon, left || preview ? 0 : kick, dip);
-            Actors.AnimateWeapon(offhand, left ? kick : 0, dip);
+            Actors.AnimateWeapon(weapon, left || preview ? 0 : kick, dip, view.Cam);
+            Actors.AnimateWeapon(offhand, left ? kick : 0, dip, view.Cam);
             var position = offhand.localPosition;
             var rotation = offhand.localRotation;
             offhand.localPosition = new Vector3(-position.x, position.y, position.z);
@@ -195,21 +195,19 @@ public sealed partial class Arena
 #endif
     }
 
-    void DrawLoot()
+    void DrawLoot(CombatLayout layout)
     {
-        var area = Screen.safeArea;
-        float s = scale = Mathf.Min(area.width/1000f, area.height/540f);
-        if (s <= 0) return;
-        var top = Screen.height - area.yMax;
-        var bottom = Screen.height - area.yMin;
+        var area = layout.Safe;
+        float s = layout.Scale;
+        var bottom = area.yMax;
         float x = Screen.width * .5f, y = Screen.height * .5f;
         if (game == null && exploring)
         {
-            var title = new Rect(area.xMin+16*s, top+14*s, area.width-212*s, 58*s);
+            var title = layout.ExploreTitle;
             Panel(title, Dark);
             Caption(title, !view.Ready ? view.Status : Dual ? "GLOCK DUPLA EQUIPADA   •   VOLTE E ESCOLHA UMA PARTIDA" :
                 "Em área livre, pare e mire devagar no piso ou numa mesa.", 20, Cyan);
-            if (Button(new Rect(area.xMax-180*s, top+14*s, 164*s, 58*s),"VOLTAR",Cyan,Dark))
+            if (Button(layout.ExploreExit,"VOLTAR",Cyan,Dark))
             {
                 Leave();
                 return;
@@ -228,12 +226,14 @@ public sealed partial class Arena
             var at = view.Cam.WorldToScreenPoint(item.model.position);
             float labelY = Screen.height - at.y - 74*s;
             if (at.z <= 0 || at.x < area.xMin+68*s || at.x > area.xMax-68*s ||
-                labelY < top+78*s || labelY > bottom-114*s || (selected == item && game != null)) continue;
+                labelY < (exploring ? layout.ExploreTitle.yMax : layout.Score.yMax) ||
+                labelY > bottom-130*s || (selected == item && game != null)) continue;
             var tag = new Rect(at.x-63*s,labelY,126*s,31*s);
+            if (!exploring && (tag.Overlaps(layout.Laser) || tag.Overlaps(layout.Pickup) || tag.Overlaps(layout.Fire))) continue;
             Panel(tag,Dark,8);
             Caption(tag,"GLOCK 17",17,Cyan);
         }
-        var action = new Rect((game == null ? area.center.x : area.xMin+422*s)-156*s,bottom-91*s,312*s,72*s);
+        var action = exploring ? new Rect(area.center.x-156*s,bottom-91*s,312*s,72*s) : layout.Pickup;
         if (selected == null || Time.unscaledTime - aimSince < .16f)
         {
             if (game == null)

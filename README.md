@@ -5,7 +5,7 @@ Protótipo de tiro em primeira pessoa para Android com ARCore. A câmera mostra 
 ## Como jogar
 
 1. Abra a pasta no Unity 6000.4.5f1 com Android Build Support, SDK, NDK e OpenJDK. Abra a cena [Arena](Assets/Arena.unity). O jogo cria a câmera e os demais objetos ao entrar em Play.
-2. No Android compatível com ARCore, permita a câmera. Mantenha o aparelho na horizontal, em área livre e iluminada. Fique parado, com a câmera voltada para um espaço vazio na altura dos olhos ao iniciar. Cada participante pode jogar de um local diferente na mesma rede.
+2. No Android compatível com ARCore, permita a câmera. Jogue na vertical ou na horizontal com rotação automática. Em área livre e iluminada, fique parado e mire à frente na altura dos olhos para iniciar. Ao girar o celular, o laser aguarda uma nova leitura de profundidade. A rotação preserva a partida.
 3. Escolha **Jogar contra bots** para enfrentar três bots ou escolha **Online** ou **Wi-Fi local**. Para hospedar, selecione **Só jogadores** ou **Jogadores + bots**. Há oito vagas ao todo, incluindo anfitrião e bots. O modo misto reserva duas para bots.
 4. Gire o aparelho para mirar. Os soldados com identificação coral são bots. Os drones ciano representam outros jogadores. Toque em **Tiro** para disparar e no contador para recarregar. O carregador tem 17 disparos. A recarga automática leva 1,4 s. Três acertos eliminam um adversário com vida cheia. O retorno leva 2,5 s.
 5. No Editor, arraste com o botão direito para mirar, use espaço para disparar e R para recarregar. A simulação usa fundo sólido.

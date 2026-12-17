@@ -15,7 +15,7 @@ public sealed partial class Arena
 
     void Caption(Rect rect, string text, int size, Color color)
     {
-        type ??= new GUIStyle { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+        type ??= new GUIStyle { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = true };
         type.fontSize = Mathf.RoundToInt(scale * size);
         type.normal.textColor = color;
         GUI.Label(rect, text, type);
@@ -32,18 +32,18 @@ public sealed partial class Arena
 
     void OnGUI()
     {
-        if (exploring) { DrawLoot(); return; }
+        var layout = new CombatLayout(Screen.safeArea, Screen.height);
+        float s = scale = layout.Scale;
+        if (s <= 0) return;
+        if (exploring) { DrawLoot(layout); return; }
         if (game == null && online == null)
         {
             Menu.Draw(view.Ready, view.Status, error, Begin, view.Room, Time.unscaledTime - scanStarted, discovery, Dual);
             return;
         }
-        var area = Screen.safeArea;
-        float s = scale = Mathf.Min(area.width/1000f, area.height/540f);
-        if (s <= 0) return;
-        float left = area.xMin, top = Screen.height - area.yMax, right = area.xMax, bottom = top + area.height;
+        float left = layout.Safe.xMin, right = layout.Safe.xMax;
         float x = Screen.width * .5f, y = Screen.height * .5f;
-        Rect Center(float w, float h, float offset) => new Rect(x-w*s/2,y+offset*s-h*s/2,w*s,h*s);
+        Rect Center(float w, float h, float offset) => layout.Center(w,h,offset);
         if (game == null)
         {
             Panel(Center(490,160,0),Dark);
@@ -55,14 +55,14 @@ public sealed partial class Arena
         float elapsed = Time.unscaledTime - deathStart;
         bool dying = me != null && me.hp == 0 && (!game.Over || elapsed < Pilot.ReturnDelay);
         float death = dying ? Mathf.Clamp(elapsed / Pilot.ReturnDelay,.001f,1) : 0;
-        ImpactFX.Draw(death, Mathf.Max(0, (hurt-.5f)/.45f), kick);
-        if (Button(new Rect(right-306*s,top+14*s,176*s,52*s),music ? "MÚSICA ON" : "MÚSICA OFF",Dark,Color.white,17))
+        ImpactFX.Draw(death, Mathf.Max(0, (hurt-.5f)/.45f), kick, view.Cam, LeftShot ? offhand : weapon);
+        if (Button(layout.Music,music ? "MÚSICA ON" : "MÚSICA OFF",Dark,Color.white,17))
         {
             music = !music;
             PlayerPrefs.SetInt("DefeatMusic",music ? 1 : 0);
             if (!music) defeat.Stop();
         }
-        if (Button(new Rect(right-118*s,top+14*s,104*s,52*s),"SAIR",Dark,Color.white))
+        if (Button(layout.Exit,"SAIR",Dark,Color.white))
         {
             Leave();
             return;
@@ -77,7 +77,7 @@ public sealed partial class Arena
         }
         if (game.Over)
         {
-            Panel(Center(460,410,0),Dark);
+            Panel(Center(460,400,6),Dark);
             var winner = game.Find(game.winner);
             if (winner == me && marker > 0) Caption(Center(440,32,-222),hitText,20,Cyan);
             Caption(Center(440,60,-158),me == winner ? "VITÓRIA" : (winner?.Name ?? "Rival") + " venceu",34,Cyan);
@@ -89,19 +89,20 @@ public sealed partial class Arena
         }
         if (me == null || !CanPlay)
         {
-            Panel(Center(750,78,0),Dark);
-            Caption(Center(750,78,0),WaitingOnline ? "Reconectando à sala…" :
+            var message = Center(layout.Compact ? 520 : 750,88,0);
+            Panel(message,Dark);
+            Caption(message,WaitingOnline ? "Reconectando à sala…" :
                 me == null ? "Conectando a " + address :
                 !view.Ready ? view.Status : OutsideRoom ? "PAUSA  •  Volte à posição inicial." :
                 "PAUSA  •  Estabilize a câmera para recuperar a profundidade.",20,Color.white);
             return;
         }
-        var info = new Rect(left+14*s,top+14*s,298*s,52*s);
+        var info = layout.Info;
         Panel(info,Dark);
-        Caption(new Rect(info.x,info.y,info.width,27*s),address + "   /   " + me.Name,17,Cyan);
-        Caption(new Rect(info.x,info.y+26*s,info.width,24*s),view.Room.FloorStatus,15,Color.white);
-        DrawLaser(right, top, x, y, s);
-        var score = new Rect(x-144*s,top+14*s,288*s,52*s);
+        Caption(new Rect(info.x,info.y,info.width,info.height/2),address + "   /   " + me.Name,17,Cyan);
+        Caption(new Rect(info.x,info.center.y,info.width,info.height/2),view.Room.FloorStatus,15,Color.white);
+        DrawLaser(layout.Laser, x, y, s);
+        var score = layout.Score;
         Panel(score,Dark);
         Caption(score,$"BAIXAS   {me.score} / 5     •     {game.players.Count} EM JOGO",18,Color.white);
         if (game.players.Count == 1)
@@ -125,19 +126,21 @@ public sealed partial class Arena
                 continue;
             }
             var tag = new Rect(at.x-44*s,Screen.height-at.y-28*s,88*s,27*s);
-            if (tag.yMin < top+68*s) continue;
+            if (tag.yMin < score.yMax || tag.yMax > layout.Health.yMin ||
+                tag.Overlaps(layout.Laser) || tag.Overlaps(layout.Fire) || tag.Overlaps(layout.Pickup)) continue;
+            tag.x = Mathf.Clamp(tag.x,left,right-tag.width);
             Panel(tag,Dark,5);
             Caption(tag,p.Name,16,tint);
             Panel(new Rect(tag.x,tag.yMax-3*s,tag.width*p.hp/100f,3*s),tint,1);
         }
-        var vitals = new Rect(left+16*s,bottom-92*s,208*s,74*s);
+        var vitals = layout.Health;
         Panel(vitals,Dark);
         Caption(vitals,"VIDA    " + hp,25,hp<=34 ? Red : Color.white);
-        Panel(new Rect(vitals.x+12*s,vitals.yMax-12*s,184*s*hp/100f,5*s),hp<=34 ? Red : Cyan,2);
-        var ammo = new Rect(right-365*s,bottom-92*s,186*s,74*s);
+        Panel(new Rect(vitals.x+12*s,vitals.yMax-12*s,(vitals.width-24*s)*hp/100f,5*s),hp<=34 ? Red : Cyan,2);
+        var ammo = layout.Ammo;
         if (Button(ammo,me.reload>0 ? "RECARREGANDO" : $"{me.ammo} / 17\nRECARREGAR",Dark,Cyan,18)) Reload();
-        var fire = new Rect(right-156*s,bottom-163*s,138*s,138*s);
-        Panel(fire,me.reload>0 ? Color.gray : kick>0 ? Color.white : Red,69);
+        var fire = layout.Fire;
+        Panel(fire,me.reload>0 ? Color.gray : kick>0 ? Color.white : Red,fire.width/(2*s));
         Caption(fire,"TIRO",29,Dark);
         if (Event.current.type == EventType.MouseDown && Event.current.button == 0 &&
             (Event.current.mousePosition-fire.center).sqrMagnitude <= fire.width*fire.width*.25f)
@@ -155,12 +158,13 @@ public sealed partial class Arena
         for (int i=0; i<4; i++)
         {
             Vector2 delta = (i % 2 == 0 ? Vector2.right : Vector2.up) * ((i<2 ? 1 : -1)*(11+kick*9)*s);
-            var bar = Center(i%2==0 ? 10 : 3,i%2==0 ? 3 : 10,0);
+            var bar = new Rect(0,0,(i%2==0 ? 10 : 3)*s,(i%2==0 ? 3 : 10)*s);
+            bar.center = new Vector2(x,y);
             bar.position += delta;
             Panel(new Rect(bar.x-s,bar.y-s,bar.width+2*s,bar.height+2*s),Dark,2);
             Panel(bar,reticle,1);
         }
-        Panel(Center(4,4,0),reticle,2);
+        Panel(new Rect(x-2*s,y-2*s,4*s,4*s),reticle,2);
         if (marker>0)
         {
             var banner = Center(412,40,64);
@@ -173,6 +177,6 @@ public sealed partial class Arena
             Panel(banner,Dark);
             Caption(banner,damageText,19,Red);
         }
-        DrawLoot();
+        DrawLoot(layout);
     }
 }

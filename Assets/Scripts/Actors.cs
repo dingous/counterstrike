@@ -160,12 +160,21 @@ public static class Actors
                               - mount.localRotation * (bounds.center * scale);
     }
 
-    public static void AnimateWeapon(Transform weapon, float kick, float reload)
+    public static void AnimateWeapon(Transform weapon, float kick, float reload, Camera camera = null)
     {
         float dip = Mathf.Sin(Mathf.PI * Mathf.Clamp01(reload));
         kick = Mathf.Clamp01(kick);
-        weapon.localPosition = new Vector3(.073f - .041f * dip,
+        var position = new Vector3(.073f - .041f * dip,
             -.085f - .042f * dip, .348f - .022f * kick);
+        if (camera && camera.pixelWidth < camera.pixelHeight)
+        {
+            // Bring both hands inward on narrow lenses without scaling the model.
+            var projection = camera.projectionMatrix;
+            position.x *= Mathf.Clamp(1.35f / Mathf.Max(.01f, Mathf.Abs(projection.m00)), .48f, .9f);
+            position.y -= .03f;
+            position.z += .02f;
+        }
+        weapon.localPosition = position;
         weapon.localRotation = Quaternion.Euler(-4 - 11 * kick - 22 * dip, -5 - 16 * dip, -32 * dip);
         var flashObject = weapon.GetChild(0).gameObject;
         if (flashObject.activeSelf != (kick > .72f)) flashObject.SetActive(kick > .72f);

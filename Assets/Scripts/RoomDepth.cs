@@ -7,8 +7,9 @@ using UnityEngine.XR.ARSubsystems;
 // A small CPU copy for gameplay. ARCameraBackground uses the full GPU depth texture.
 public sealed class RoomDepth
 {
-    const int Width = 129, Height = 73;
-    readonly ushort[] depth = new ushort[Width * Height];
+    const int LongSide = 129, ShortSide = 73;
+    int Width = LongSide, Height = ShortSide;
+    readonly ushort[] depth = new ushort[LongSide * ShortSide];
     readonly Camera cam;
     float last = -10;
     public string Reading { get; private set; }
@@ -35,10 +36,30 @@ public sealed class RoomDepth
     Matrix4x4 uv;
     bool mapped;
     double previous = -1;
+    int displayWidth, displayHeight;
+    ScreenOrientation orientation;
+
+    void CheckDisplay()
+    {
+        if (displayWidth == Screen.width && displayHeight == Screen.height &&
+            orientation == Screen.orientation) return;
+        displayWidth = Screen.width;
+        displayHeight = Screen.height;
+        orientation = Screen.orientation;
+        Width = displayWidth < displayHeight ? ShortSide : LongSide;
+        Height = displayWidth < displayHeight ? LongSide : ShortSide;
+        // The old depth grid and UV transform belong to the previous viewport.
+        mapped = false;
+        last = -10;
+        next = 0;
+        decimetres = -1;
+        Reading = null;
+    }
 
     void Frame(ARCameraFrameEventArgs frame)
     {
         if (!sampling || !frame.displayMatrix.HasValue) return;
+        CheckDisplay();
         // Same row-vector transform as ARCoreBackground.shader.
         uv = frame.displayMatrix.Value.transpose;
         mapped = true;
@@ -94,6 +115,7 @@ public sealed class RoomDepth
         if (!sampling) return;
         if (!tracking) { last = -10; return; }
 #if UNITY_ANDROID && !UNITY_EDITOR
+        CheckDisplay();
         if (!mapped || Time.unscaledTime < next) return;
         next = Time.unscaledTime + .075f;
         if (!occlusion.TryAcquireEnvironmentDepthCpuImage(out var image)) return;

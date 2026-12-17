@@ -6,9 +6,56 @@ using UnityEngine;
 
 internal static class ImportCheck
 {
+    static void CheckControls()
+    {
+        if (PlayerSettings.defaultInterfaceOrientation != UIOrientation.AutoRotation ||
+            !PlayerSettings.allowedAutorotateToPortrait || !PlayerSettings.allowedAutorotateToLandscapeLeft ||
+            !PlayerSettings.allowedAutorotateToLandscapeRight)
+            throw new InvalidOperationException("Rotação do Android desativada.");
+
+        int cases = 0;
+        void Check(int width, int height, Rect safe)
+        {
+            var layout = new CombatLayout(safe,height);
+            void Validate(params Rect[] boxes)
+            {
+                for (int i = 0; i < boxes.Length; i++)
+                {
+                    var box = boxes[i];
+                    if (box.width <= 0 || box.height <= 0 || box.xMin < layout.Safe.xMin ||
+                        box.yMin < layout.Safe.yMin || box.xMax > layout.Safe.xMax || box.yMax > layout.Safe.yMax)
+                        throw new InvalidOperationException($"HUD fora da área segura {width}x{height} {box}");
+                    for (int j = 0; j < i; j++)
+                        if (boxes[j].Overlaps(box)) throw new InvalidOperationException(
+                            $"HUD sobreposto {width}x{height} {boxes[j]} {box}");
+                }
+            }
+            var s = layout.Scale;
+            var aim = new Rect(width*.5f - 48*s, height*.5f - 61*s,96*s,90*s);
+            Validate(layout.Info, layout.Music, layout.Exit, layout.Score, layout.Laser, layout.Health,
+                layout.Ammo, layout.Fire, layout.Pickup, aim, layout.Center(412,40,64), layout.Center(350,40,110));
+            Validate(layout.ExploreTitle,layout.ExploreExit,aim,layout.Center(312,72,0.5f*safe.height/s-55));
+            Validate(layout.Music,layout.Exit,layout.Center(460,400,6));
+            Validate(layout.Music,layout.Exit,layout.Center(layout.Compact ? 520 : 750,88));
+            cases++;
+        }
+        foreach (var (w,h) in new[] { (320,568), (360,800), (720,1280), (1080,2400), (1440,3200),
+            (1536,2048), (1600,2560), (1000,1000), (1080,1404) })
+        {
+            Check(w,h,new Rect(0,0,w,h));
+            Check(w,h,new Rect(0,h*.02f,w,h*.93f));
+            Check(h,w,new Rect(0,0,h,w));
+            Check(h,w,new Rect(h*.05f,w*.03f,h*.94f,w*.97f));
+            Check(h,w,new Rect(h*.01f,w*.03f,h*.94f,w*.97f));
+        }
+        Debug.Log($"HUD layouts OK: {cases}");
+    }
+
     public static void Validate()
     {
         ArenaSetup.Configure();
+        CheckControls();
+        Menu.ValidateLayouts();
         var bodies = Resources.LoadAll<Mesh>("Operators");
         var movement = Resources.LoadAll<AnimationClip>("Operators");
         var shader = Resources.Load<Shader>("Uniform");

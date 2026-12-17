@@ -4,6 +4,7 @@ Shader "FirstShoot/Impact"
     {
         _MainTex ("Source", 2D) = "white" {}
         _Pulse ("Death, damage, shot, aspect", Vector) = (0,0,0,1)
+        _Flash ("Muzzle position", Vector) = (0.566,0.62,0,0)
     }
     SubShader
     {
@@ -18,6 +19,7 @@ Shader "FirstShoot/Impact"
             #include "UnityCG.cginc"
 
             float4 _Pulse;
+            float4 _Flash;
             struct Varyings { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
 
             Varyings vert(appdata_base v)
@@ -74,7 +76,7 @@ Shader "FirstShoot/Impact"
                     return curtain(i.uv, _Pulse.x, _Pulse.w, edge);
 
                 half wound = _Pulse.y * edge * 0.82h;
-                half2 d = (i.uv - float2(0.566, 0.62)) * float2(_Pulse.w, 1.0);
+                half2 d = (i.uv - _Flash.xy) * float2(_Pulse.w, 1.0);
                 half glow = saturate(1.0h - dot(d, d) * 16.0h);
                 half flash = glow * glow * _Pulse.z * _Pulse.z * 0.29h;
                 half3 tint = wound * half3(0.72, 0.006, 0.012) + flash * half3(1.0, 0.57, 0.19);
