@@ -32,7 +32,7 @@ internal static class ImportCheck
             }
             var s = layout.Scale;
             var aim = new Rect(width*.5f - 48*s, height*.5f - 61*s,96*s,90*s);
-            Validate(layout.Info, layout.Music, layout.Exit, layout.Score, layout.Laser, layout.Health,
+            Validate(layout.Info, layout.Music, layout.Exit, layout.Score, layout.Effects, layout.Laser, layout.Health,
                 layout.Ammo, layout.Fire, layout.Pickup, aim, layout.Center(412,40,64), layout.Center(350,40,110));
             Validate(layout.ExploreTitle,layout.ExploreExit,aim,layout.Center(312,72,0.5f*safe.height/s-55));
             Validate(layout.Music,layout.Exit,layout.Center(460,400,6));
@@ -54,6 +54,15 @@ internal static class ImportCheck
     public static void Validate()
     {
         ArenaSetup.Configure();
+        foreach (string name in new[] { "Shot1", "Shot2", "Shot3", "Reload", "Equip",
+            "Confirm", "Eliminate", "Cover", "Damage1", "Damage2" })
+        {
+            var clip = Resources.Load<AudioClip>("CombatAudio/" + name);
+            if (!clip || clip.channels != 1 || clip.frequency != 48000 || clip.length < .15f ||
+                clip.length > 1.41f || (name == "Reload" && Mathf.Abs(clip.length - 1.4f) > .001f))
+                throw new InvalidOperationException("Áudio de combate inválido: " + name);
+        }
+        Debug.Log("Combat audio OK: 10 mono clips at 48000 Hz");
         CheckControls();
         Menu.ValidateLayouts();
         var bodies = Resources.LoadAll<Mesh>("Operators");

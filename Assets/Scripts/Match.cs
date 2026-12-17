@@ -86,7 +86,7 @@ public class Match
         if (p.hp <= 0 || cmd.life != p.life) return;
         p.pos = p.Home + p.Facing * Vector3.ClampMagnitude(cmd.lean, .42f);
         if (p.reload > 0) return;
-        if (load && p.ammo < 17) p.reload = 1.4f;
+        if (load && p.ammo < 17) { p.reload = 1.4f; dirty = true; }
         else if (fire && cmd.shotLife == p.life && p.cooldown <= 0 && p.ammo > 0 &&
             cmd.shotLean.sqrMagnitude <= .177f && Mathf.Abs(cmd.aim.sqrMagnitude - 1) < .01f)
         {

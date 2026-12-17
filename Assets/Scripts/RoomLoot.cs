@@ -229,7 +229,8 @@ public sealed partial class Arena
                 labelY < (exploring ? layout.ExploreTitle.yMax : layout.Score.yMax) ||
                 labelY > bottom-130*s || (selected == item && game != null)) continue;
             var tag = new Rect(at.x-63*s,labelY,126*s,31*s);
-            if (!exploring && (tag.Overlaps(layout.Laser) || tag.Overlaps(layout.Pickup) || tag.Overlaps(layout.Fire))) continue;
+            if (!exploring && (tag.Overlaps(layout.Laser) || tag.Overlaps(layout.Effects) ||
+                tag.Overlaps(layout.Pickup) || tag.Overlaps(layout.Fire))) continue;
             Panel(tag,Dark,8);
             Caption(tag,"GLOCK 17",17,Cyan);
         }
@@ -248,6 +249,7 @@ public sealed partial class Arena
         if (!CanCollect || !FollowSurface(selected)) return;
         if (!offhand) offhand = Actors.Sidearm(view.Cam.transform);
         Dual = true;
+        effects.Pickup();
         HidePickups();
         UpdateLoot();
 #endif

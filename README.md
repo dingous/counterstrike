@@ -58,6 +58,22 @@ Cada jogador vê a arena virtual calibrada pela própria direção inicial. Os s
 
 O projeto usa o renderizador integrado e Input Manager legado. A configuração de XR pode ser reaplicada pelo menu **Tools > Arena > Configurar ARCore**. O método de Editor `ImportCheck.Validate` confere a malha e o material e compila os scripts Android em Library/ArenaScripts sem criar APK. A validação em aparelhos físicos deve incluir permissão da câmera, rastreamento, enquadramento e partidas entre dispositivos.
 
+## Som de combate
+
+**SOM ON/OFF** controla os efeitos de combate separadamente da música de derrota e salva a preferência no aparelho. Há três variações de disparo, recarga de 1,4 s, coleta de arma, confirmação de acerto, eliminação, dois impactos de dano recebido e impacto contra cobertura no HARD. A Glock dupla alterna os lados do som. Os disparos dos adversários usam a posição do personagem virtual e a orientação da câmera. Fones estéreo ajudam a identificar a direção.
+
+Os dez efeitos ficam em `Assets/Resources/CombatAudio` em PCM mono de 16 bits a 48 kHz. Para recriá-los, execute `python Tools/pack_combat_audio.py` com NumPy e SoundFile. O script recorta, filtra e combina as gravações de `Originals/CombatAudio`. Os sons da pistola são uma adaptação de disparos de calibre .22.
+
+### Gravações originais
+
+Os materiais abaixo foram disponibilizados no OpenGameArt sob [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+- [Gunshots](https://opengameart.org/content/gunshots), de kurt, arquivo `22 Pistol.wav`.
+- [Gun reload sounds](https://opengameart.org/content/gun-reload-sounds), de SpringySpringo, arquivo `gunreload1.wav`.
+- [Gun Reload Sound Effects](https://opengameart.org/content/gun-reload-sound-effects), de Brian MacIntosh (BMacZero), arquivos `singlebullet1.wav` e `clipload2.wav`.
+- [Metal Impact Sounds](https://opengameart.org/content/metal-impact-sounds), de BMacZero, arquivos `clink2.wav`, `thud2.wav` e `thud3.wav`.
+- [37 hits/punches](https://opengameart.org/content/37-hitspunches), de Independent.nu, publicado por qubodup, arquivos `hit03.mp3.flac` e `hit06.mp3.flac`.
+
 ## Arte
 
 [Glock-17 de rg.royalgaming1 no Meshy](https://www.meshy.ai/pt-BR/posts/019d4448-3c8b-7b72-933a-80dddd856d44), modelo comunitário indicado como CC0 na página em 17/12/2026. Foi reutilizado um modelo existente. A indicação CC0 se refere ao conteúdo do autor e não concede direitos sobre marcas de terceiros.

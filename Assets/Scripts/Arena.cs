@@ -26,6 +26,7 @@ public sealed partial class Arena : MonoBehaviour
     float deathStart, nextFire;
     string hitText, damageText;
     AudioSource defeat;
+    CombatAudio effects;
     bool music;
     string error, address;
     float scanStarted, floorOffset;
@@ -48,6 +49,7 @@ public sealed partial class Arena : MonoBehaviour
         defeat.spatialBlend = 0;
         defeat.volume = .55f;
         defeat.clip = Resources.Load<AudioClip>("Defeat");
+        effects = new CombatAudio(gameObject);
         music = PlayerPrefs.GetInt("DefeatMusic", 1) != 0;
         var key = new GameObject("Key").AddComponent<Light>();
         key.type = LightType.Directional;
@@ -172,6 +174,7 @@ public sealed partial class Arena : MonoBehaviour
         view.Room.Enable(false);
         error = reason;
         defeat.Stop();
+        effects.Stop();
         lan?.Dispose();
         lan = null;
         game = null;
@@ -284,6 +287,8 @@ public sealed partial class Arena : MonoBehaviour
         }
         var me = game.Find(game.you);
         if (me == null) return;
+        effects.Observe(me, ready && me.hits > hits, ready && me.taken > taken,
+            ready && !game.Over, game.cover?.BlockedUntil ?? 0);
         kick = Mathf.Max(0, kick - Time.deltaTime * 6);
         marker = Mathf.Max(0, marker - Time.deltaTime);
         hurt = Mathf.Max(0, hurt - Time.deltaTime);
@@ -359,6 +364,7 @@ public sealed partial class Arena : MonoBehaviour
         input.shotTick = game.tick;
         input.shotLife = me.life;
         input.trigger++;
+        effects.Shoot(Dual, LeftShot);
         kick = 1;
         nextFire = Time.unscaledTime + .22f;
         nextSync = 0;
@@ -370,5 +376,12 @@ public sealed partial class Arena : MonoBehaviour
             nextSync = Time.time + .05f;
         }
     }
-    void Reload() { input.magazine++; nextSync = 0; }
+    void Reload()
+    {
+        var me = game.Find(game.you);
+        if (me == null || me.hp <= 0 || me.reload > 0 || me.ammo <= 0 ||
+            me.ammo >= 17 || game.Over || !CanPlay) return;
+        input.magazine++;
+        nextSync = 0;
+    }
 }

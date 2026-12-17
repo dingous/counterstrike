@@ -4,6 +4,7 @@ using UnityEngine;
 public readonly struct CombatLayout
 {
     public readonly Rect Safe, Info, Music, Exit, Score, Laser, Health, Ammo, Fire, Pickup, ExploreTitle, ExploreExit;
+    public readonly Rect Effects;
     public readonly float Scale;
     public readonly bool Compact;
 
@@ -22,7 +23,8 @@ public readonly struct CombatLayout
             Music = Box(-254,14,144,62);
             Exit = Box(-100,14,86,62);
             Score = Box(14,86,282,52);
-            Laser = Box(-174,86,160,56);
+            Effects = Box(-254,86,110,56);
+            Laser = Box(-134,86,120,56);
             Health = Box(14,-102,164,84);
             Ammo = Box(-364,-102,178,84);
             Fire = Box(-170,-170,152,152);
@@ -37,6 +39,7 @@ public readonly struct CombatLayout
             Exit = Box(-118,14,104,52);
             Score = new Rect(Safe.center.x-144*s,top+14*s,288*s,52*s);
             Laser = Box(-174,74,160,48);
+            Effects = Box(-306,74,122,48);
             Health = Box(16,-92,208,74);
             Ammo = Box(-365,-92,186,74);
             Fire = Box(-156,-163,138,138);

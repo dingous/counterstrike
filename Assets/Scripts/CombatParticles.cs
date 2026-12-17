@@ -6,7 +6,7 @@ public sealed partial class Arena
 {
     struct CombatCounters
     {
-        public int id, shots, taken;
+        public int id, life, shots, taken;
         public bool known;
     }
 
@@ -37,27 +37,28 @@ public sealed partial class Arena
             sparks ??= new SparkBatch(view.Cam);
             sparks.Clear();
         }
-        if (!sparks.Available) return;
         if (observedTrigger != input.trigger)
         {
             observedTrigger = input.trigger;
-            if (weapon.gameObject.activeInHierarchy)
+            if (sparks.Available && weapon.gameObject.activeInHierarchy)
                 sparks.Muzzle((LeftShot ? offhand : weapon).GetChild(0).position, true);
         }
         foreach (var player in game.players)
         {
             ref var old = ref observed[player.station];
-            bool same = old.known && old.id == player.id;
+            bool same = old.known && old.id == player.id && old.life == player.life;
             bool shot = same && player.shots > old.shots;
             bool hit = same && player.taken > old.taken;
-            old = new CombatCounters { known = true, id = player.id, shots = player.shots, taken = player.taken };
+            old = new CombatCounters { known = true, id = player.id, life = player.life, shots = player.shots, taken = player.taken };
             if (!shot && !hit) continue;
             if (player.id == game.you)
             {
-                if (hit) sparks.Wound();
+                if (hit && sparks.Available) sparks.Wound();
                 continue;
             }
             if (!actors.TryGetValue(player.id, out var actor)) continue;
+            if (shot && hp > 0) effects.Remote(player, actor.position);
+            if (!sparks.Available) continue;
             if (game.cover != null && !game.cover.Visible(player) && !(hit && player.attacker == game.you))
                 continue;
             bool soldier = player.id < 0;
@@ -89,11 +90,12 @@ public sealed partial class Arena
                     sparks.Hit(contact, player.hp == 0);
             }
         }
-        sparks.UpdateMesh();
+        if (sparks.Available) sparks.UpdateMesh();
     }
 
     void OnDisable()
     {
+        effects?.Stop();
         sparks?.Release();
         sparks = null;
         observedRound = null;

@@ -67,6 +67,8 @@ public sealed partial class Arena
             Leave();
             return;
         }
+        if (!game.Over && !dying && Button(layout.Effects,effects.Enabled ? "SOM ON" : "SOM OFF",
+            Dark,effects.Enabled ? Cyan : Color.white,17)) effects.Toggle();
         if (dying)
         {
             Panel(Center(464,128,0),Dark);
@@ -127,7 +129,8 @@ public sealed partial class Arena
             }
             var tag = new Rect(at.x-44*s,Screen.height-at.y-28*s,88*s,27*s);
             if (tag.yMin < score.yMax || tag.yMax > layout.Health.yMin ||
-                tag.Overlaps(layout.Laser) || tag.Overlaps(layout.Fire) || tag.Overlaps(layout.Pickup)) continue;
+                tag.Overlaps(layout.Laser) || tag.Overlaps(layout.Effects) ||
+                tag.Overlaps(layout.Fire) || tag.Overlaps(layout.Pickup)) continue;
             tag.x = Mathf.Clamp(tag.x,left,right-tag.width);
             Panel(tag,Dark,5);
             Caption(tag,p.Name,16,tint);
