@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
-using System.Text;
 
 /// <summary>
 /// Main-thread datagrams for a trusted Wi-Fi network. Only the host assigns
@@ -13,10 +12,9 @@ public sealed class Lan : IDisposable
 {
     public const int Port = 38471;
     public const int MaxClients = 7;
-    public const int MaxPayload = 8192;
+
     const int TimeoutSeconds = 10;
     const int MaxPacketsPerFrame = 64;
-    const string Protocol = "ARFPS/1 ";
 
     sealed class Peer
     {
@@ -29,9 +27,9 @@ public sealed class Lan : IDisposable
     readonly Dictionary<int, Peer> peers = new Dictionary<int, Peer>();
     readonly List<int> expired = new List<int>(MaxClients);
     readonly Stopwatch clock = Stopwatch.StartNew();
-    readonly UTF8Encoding utf8 = new UTF8Encoding(false, true);
-    readonly byte[] input = new byte[Protocol.Length + MaxPayload + 1];
-    readonly byte[] output = new byte[Protocol.Length + MaxPayload];
+    readonly Packet input = new Packet(), output = new Packet();
+    readonly Command command = new Command();
+    Match spare = new Match();
     EndPoint sender = new IPEndPoint(IPAddress.Any, 0);
     int nextId = 1;
     bool disposed;
@@ -46,7 +44,6 @@ public sealed class Lan : IDisposable
             address.GetAddressBytes()[0] >= 224))
             throw new ArgumentException("Informe o IPv4 do anfitrião.", nameof(hostIp));
 
-        utf8.GetBytes(Protocol, 0, Protocol.Length, output, 0);
         socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
         try
         {
@@ -90,14 +87,7 @@ public sealed class Lan : IDisposable
         return id;
     }
 
-    bool HasHeader()
-    {
-        for (int i = 0; i < Protocol.Length; i++)
-            if (input[i] != output[i]) return false;
-        return true;
-    }
-
-    public void Poll(Action<int, string> receive)
+    public void Poll(ref Match game, ref float lastUpdate)
     {
         if (disposed) return;
         if (host) ExpirePeers();
@@ -108,8 +98,8 @@ public sealed class Lan : IDisposable
             {
                 if (!socket.Poll(0, SelectMode.SelectRead)) return;
                 count = host
-                    ? socket.ReceiveFrom(input, ref sender)
-                    : socket.Receive(input);
+                    ? socket.ReceiveFrom(input.bytes, ref sender)
+                    : socket.Receive(input.bytes);
             }
             catch (SocketException e)
             {
@@ -117,21 +107,18 @@ public sealed class Lan : IDisposable
                 return; // Retry next frame after transient Wi-Fi errors.
             }
 
-            if (count <= Protocol.Length || count > output.Length || !HasHeader()) continue;
-            string data;
-            try { data = utf8.GetString(input, Protocol.Length, count - Protocol.Length); }
-            catch (DecoderFallbackException) { continue; }
-
-            int id = host ? Identify((IPEndPoint)sender) : 0;
-            if (id >= 0) receive(id, data);
+            if (host)
+            {
+                if (!input.Read(count, command)) continue;
+                int id = Identify((IPEndPoint)sender);
+                if (id >= 0) game.Apply(id, command);
+            }
+            else if (input.Read(count, spare, game.tick))
+            {
+                (game, spare) = (spare, game);
+                lastUpdate = UnityEngine.Time.time;
+            }
         }
-    }
-
-    int Encode(string data)
-    {
-        if (string.IsNullOrEmpty(data) || data.Length > MaxPayload ||
-            utf8.GetByteCount(data) > MaxPayload) return 0;
-        return Protocol.Length + utf8.GetBytes(data, 0, data.Length, output, Protocol.Length);
     }
 
     void Transmit(IPEndPoint address, int length)
@@ -139,28 +126,29 @@ public sealed class Lan : IDisposable
         if (length == 0) return;
         try
         {
-            if (host) socket.SendTo(output, length, SocketFlags.None, address);
-            else socket.Send(output, length, SocketFlags.None);
+            if (host) socket.SendTo(output.bytes, length, SocketFlags.None, address);
+            else socket.Send(output.bytes, length, SocketFlags.None);
         }
         catch (SocketException) { /* Drop this update. Never stall the game loop. */ }
     }
 
-    public void Send(int peer, string data)
+    public void Send(Command command)
     {
-        if (disposed) return;
-        if (!host)
-        {
-            if (peer == 0) Transmit(null, Encode(data));
-            return;
-        }
-        if (peers.TryGetValue(peer, out var target)) Transmit(target.address, Encode(data));
+        if (!disposed && !host) Transmit(null, output.Write(command));
     }
 
-    public void Broadcast(string data)
+    public void Broadcast(Match game)
     {
         if (disposed || !host) return;
-        int length = Encode(data);
-        foreach (var target in peers.Values) Transmit(target.address, length);
+        game.Record();
+        if (peers.Count == 0) return;
+        int length = output.Write(game);
+        foreach (var p in game.players)
+        {
+            if (p.id <= 0 || !peers.TryGetValue(p.id, out var peer)) continue;
+            output.Recipient(p.id);
+            Transmit(peer.address, length);
+        }
     }
 
     public void Forget(int peer) => peers.Remove(peer);

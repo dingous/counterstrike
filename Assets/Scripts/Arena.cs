@@ -17,7 +17,11 @@ public sealed partial class Arena : MonoBehaviour
     Quaternion heading;
     bool client;
     float lastUpdate, nextSync, kick, marker, hurt;
-    int hits, shots, hp;
+    int hits, taken, hp;
+    float deathStart, nextFire;
+    string hitText, damageText;
+    AudioSource defeat;
+    bool music;
     string error, address;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -30,6 +34,13 @@ public sealed partial class Arena : MonoBehaviour
     {
         Application.targetFrameRate = 60;
         view = gameObject.AddComponent<ArView>();
+        view.Cam.gameObject.AddComponent<AudioListener>();
+        defeat = gameObject.AddComponent<AudioSource>();
+        defeat.playOnAwake = false;
+        defeat.spatialBlend = 0;
+        defeat.volume = .55f;
+        defeat.clip = Resources.Load<AudioClip>("Defeat");
+        music = PlayerPrefs.GetInt("DefeatMusic", 1) != 0;
         var key = new GameObject("Key").AddComponent<Light>();
         key.type = LightType.Directional;
         key.intensity = 1.2f;
@@ -79,7 +90,9 @@ public sealed partial class Arena : MonoBehaviour
         origin = cam.position;
         game = new Match();
         input = new Command();
-        kick = marker = hurt = nextSync = hits = shots = 0;
+        kick = marker = hurt = nextSync = nextFire = hits = taken = 0;
+        deathStart = -100;
+        hitText = damageText = null;
         hp = 100;
         lastUpdate = Time.time;
         if (client) return;
@@ -95,6 +108,7 @@ public sealed partial class Arena : MonoBehaviour
     void Leave(string reason = null)
     {
         error = reason;
+        defeat.Stop();
         lan?.Dispose();
         lan = null;
         game = null;
@@ -105,34 +119,18 @@ public sealed partial class Arena : MonoBehaviour
 
     void OnDestroy() => lan?.Dispose();
 
-    void Receive(int sender, string json)
-    {
-        try
-        {
-            if (!client) { game.Apply(sender, JsonUtility.FromJson<Command>(json)); return; }
-            var state = JsonUtility.FromJson<Match>(json);
-            if (state == null || state.tick <= game.tick || state.you <= 0 || state.players == null ||
-                state.players.Count > 8) return;
-            foreach (var p in state.players)
-                if (p == null || !(p.pos.sqrMagnitude < 25) || p.station < 0 || p.station > 7) return;
-            if (state.Find(state.you) == null) return;
-            game = state;
-            lastUpdate = Time.time;
-        }
-        catch (ArgumentException) { } // Ignore malformed datagrams.
-    }
-
     void Update()
     {
         if (game == null) return;
         if (Input.GetKeyDown(KeyCode.Escape)) { Leave(); return; }
-        lan?.Poll(Receive);
+        if (lan != null) lan.Poll(ref game, ref lastUpdate);
         if (client && Time.time - lastUpdate > 7) { Leave("Sem resposta. Confira o IP e a rede ou se a sala está cheia."); return; }
 
         var cam = view.Cam;
         var inverse = Quaternion.Inverse(heading);
         input.seq++;
-        input.aim = inverse * cam.ViewportPointToRay(new Vector3(.5f,.5f,0)).direction;
+        var local = game.Find(game.you);
+        if (local != null) input.life = local.life;
         input.lean = Vector3.ClampMagnitude(inverse * (cam.transform.position - origin), .42f);
         if (view.Ready && !game.Over)
         {
@@ -144,29 +142,41 @@ public sealed partial class Arena : MonoBehaviour
             if (view.Ready) game.Apply(0, input);
             if (lan != null || view.Ready) game.Advance(Time.deltaTime, lan);
         }
-        if (lan != null && Time.time >= nextSync)
+        if (lan != null && (game.dirty || Time.time >= nextSync))
         {
             nextSync = Time.time + .05f;
-            if (client) lan.Send(0, JsonUtility.ToJson(input));
-            else
-            {
-                game.tick++;
-                foreach (var p in game.players)
-                {
-                    if (p.id <= 0) continue;
-                    game.you = p.id;
-                    lan.Send(p.id, JsonUtility.ToJson(game));
-                }
-                game.you = 0;
-            }
+            if (client) lan.Send(input);
+            else lan.Broadcast(game);
         }
         var me = game.Find(game.you);
         if (me == null) return;
-        kick = me.shots > shots ? 1 : Mathf.Max(0,kick - Time.deltaTime * 6);
-        marker = me.hits > hits ? 1 : Mathf.Max(0,marker - Time.deltaTime * 5);
-        hurt = me.hp < hp ? 1 : Mathf.Max(0,hurt - Time.deltaTime * 3);
-        shots = me.shots;
+        kick = Mathf.Max(0, kick - Time.deltaTime * 6);
+        marker = Mathf.Max(0, marker - Time.deltaTime);
+        hurt = Mathf.Max(0, hurt - Time.deltaTime);
+        if (me.hits > hits)
+        {
+            marker = me.remaining == 0 ? 1.3f : .7f;
+            hitText = me.remaining == 0 ? $"VOCÊ ELIMINOU {Pilot.Label(me.victim)}"
+                : $"ACERTO EM {Pilot.Label(me.victim)}    −{me.dealt}    •    {me.remaining} DE VIDA";
+        }
+        if (me.taken > taken)
+        {
+            hurt = .95f;
+            damageText = me.hp <= 0 ? $"{Pilot.Label(me.attacker)} ELIMINOU VOCÊ"
+                : $"{Pilot.Label(me.attacker)} ATINGIU VOCÊ    −{me.loss}";
+        }
+        if (hp > 0 && me.hp == 0)
+        {
+            deathStart = Time.unscaledTime;
+            if (music && defeat.clip) defeat.Play();
+        }
+        if (hp == 0 && me.hp > 0)
+        {
+            defeat.Stop();
+            hurt = marker = 0;
+        }
         hits = me.hits;
+        taken = me.taken;
         hp = me.hp;
         bool active = view.Ready && !game.Over;
         weapon.gameObject.SetActive(active && hp > 0);
@@ -187,6 +197,28 @@ public sealed partial class Arena : MonoBehaviour
         }
     }
 
-    void Fire() { input.trigger++; nextSync = 0; }
+    void Fire()
+    {
+        var me = game.Find(game.you);
+        if (me == null || me.hp <= 0 || me.reload > 0 || me.ammo <= 0 ||
+            Time.unscaledTime < nextFire || game.Over || !view.Ready) return;
+        // Capture exactly the camera ray and displacement used to draw this frame.
+        // Later packets repeat them unchanged even when the phone keeps moving.
+        input.aim = Quaternion.Inverse(heading) *
+            view.Cam.ViewportPointToRay(new Vector3(.5f,.5f,0)).direction;
+        input.shotLean = input.lean;
+        input.shotTick = game.tick;
+        input.shotLife = me.life;
+        input.trigger++;
+        kick = 1;
+        nextFire = Time.unscaledTime + .22f;
+        nextSync = 0;
+        if (client)
+        {
+            input.seq++;
+            lan.Send(input);
+            nextSync = Time.time + .05f;
+        }
+    }
     void Reload() { input.magazine++; nextSync = 0; }
 }

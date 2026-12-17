@@ -43,16 +43,35 @@ public sealed partial class Arena
         float left = area.xMin, top = Screen.height - area.yMax, right = area.xMax, bottom = top + area.height;
         float x = Screen.width * .5f, y = Screen.height * .5f;
         Rect Center(float w, float h, float offset) => new Rect(x-w*s/2,y+offset*s-h*s/2,w*s,h*s);
+        var me = game.Find(game.you);
+        float elapsed = Time.unscaledTime - deathStart;
+        bool dying = me != null && me.hp == 0 && (!game.Over || elapsed < Pilot.ReturnDelay);
+        float death = dying ? Mathf.Clamp(elapsed / Pilot.ReturnDelay,.001f,1) : 0;
+        ImpactFX.Draw(death, Mathf.Max(0, (hurt-.5f)/.45f), kick);
+        if (Button(new Rect(right-306*s,top+14*s,176*s,52*s),music ? "MÚSICA ON" : "MÚSICA OFF",Dark,Color.white,17))
+        {
+            music = !music;
+            PlayerPrefs.SetInt("DefeatMusic",music ? 1 : 0);
+            if (!music) defeat.Stop();
+        }
         if (Button(new Rect(right-118*s,top+14*s,104*s,52*s),"SAIR",Dark,Color.white))
         {
             Leave();
             return;
         }
-        var me = game.Find(game.you);
+        if (dying)
+        {
+            Panel(Center(464,128,0),Dark);
+            Caption(Center(440,50,-22),damageText,29,Red);
+            Caption(Center(440,42,25),game.Over ? "FIM DA PARTIDA" :
+                $"Retorno em {Mathf.Max(0,me.respawn):0.0} s",21,Color.white);
+            return;
+        }
         if (game.Over)
         {
             Panel(Center(460,410,0),Dark);
             var winner = game.Find(game.winner);
+            if (winner == me && marker > 0) Caption(Center(440,32,-222),hitText,20,Cyan);
             Caption(Center(440,60,-158),me == winner ? "VITÓRIA" : (winner?.Name ?? "Rival") + " venceu",34,Cyan);
             int row = 0;
             foreach (var p in game.players)
@@ -72,14 +91,13 @@ public sealed partial class Arena
         var score = new Rect(x-144*s,top+14*s,288*s,52*s);
         Panel(score,Dark);
         Caption(score,$"BAIXAS   {me.score} / 5     •     {game.players.Count} EM JOGO",18,Color.white);
-        if (game.players.Count == 1 || hp <= 0)
+        if (game.players.Count == 1)
         {
             Panel(Center(440,62,0),Dark);
-            Caption(Center(440,62,0),hp<=0 ? $"Retorno em {me.respawn:0.0} s" : "Aguardando outro jogador…",23,Cyan);
+            Caption(Center(440,62,0),"Aguardando outro jogador…",23,Cyan);
             return;
         }
 
-        if (hurt > 0) Panel(new Rect(0,0,Screen.width,Screen.height),new Color(1,.1f,.03f,hurt*.2f),0);
         foreach (var p in game.players)
         {
             if (p == me || p.hp <= 0 || !drones.TryGetValue(p.id,out var drone)) continue;
@@ -103,8 +121,16 @@ public sealed partial class Arena
         Panel(new Rect(vitals.x+12*s,vitals.yMax-12*s,184*s*hp/100f,5*s),hp<=34 ? Red : Cyan,2);
         var ammo = new Rect(right-365*s,bottom-92*s,186*s,74*s);
         if (Button(ammo,me.reload>0 ? "RECARREGANDO" : $"{me.ammo} / 17\nRECARREGAR",Dark,Cyan,18)) Reload();
-        if (Button(new Rect(right-156*s,bottom-163*s,138*s,138*s),"TIRO",me.reload>0 ? Color.gray : Red,Dark,29,69)) Fire();
-        Color reticle = marker>0 ? Red : Color.white;
+        var fire = new Rect(right-156*s,bottom-163*s,138*s,138*s);
+        Panel(fire,me.reload>0 ? Color.gray : kick>0 ? Color.white : Red,69);
+        Caption(fire,"TIRO",29,Dark);
+        if (Event.current.type == EventType.MouseDown && Event.current.button == 0 &&
+            (Event.current.mousePosition-fire.center).sqrMagnitude <= fire.width*fire.width*.25f)
+        {
+            Fire();
+            Event.current.Use();
+        }
+        Color reticle = marker>0 ? Cyan : Color.white;
         for (int i=0; i<4; i++)
         {
             Vector2 delta = (i % 2 == 0 ? Vector2.right : Vector2.up) * ((i<2 ? 1 : -1)*(11+kick*9)*s);
@@ -114,6 +140,17 @@ public sealed partial class Arena
             Panel(bar,reticle,1);
         }
         Panel(Center(4,4,0),reticle,2);
-        if (marker>0) Caption(Center(140,38,-46),"ACERTO",19,Red);
+        if (marker>0)
+        {
+            var banner = Center(412,40,64);
+            Panel(banner,Dark);
+            Caption(banner,hitText,19,Cyan);
+        }
+        if (hurt>0)
+        {
+            var banner = Center(350,40,110);
+            Panel(banner,Dark);
+            Caption(banner,damageText,19,Red);
+        }
     }
 }

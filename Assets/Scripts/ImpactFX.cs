@@ -1,0 +1,41 @@
+using UnityEngine;
+
+/// <summary>One screen pass below the HUD. Values are normalized, zero means inactive.</summary>
+public static class ImpactFX
+{
+    static readonly int Pulse = Shader.PropertyToID("_Pulse");
+    static Material overlay;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void Prepare()
+    {
+        if (overlay) return;
+        var shader = Resources.Load<Shader>("Impact");
+        if (!shader || !shader.isSupported)
+        {
+            Debug.LogWarning("Efeitos de impacto indisponíveis neste dispositivo.");
+            return;
+        }
+        overlay = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+        Application.quitting += Release;
+    }
+
+    static void Release()
+    {
+        Application.quitting -= Release;
+        if (overlay) Object.Destroy(overlay);
+        overlay = null;
+    }
+
+    public static void Draw(float death, float damage, float shot)
+    {
+        if ((death <= 0 && damage <= 0 && shot <= 0) || !overlay ||
+            Event.current.type != EventType.Repaint) return;
+
+        float aspect = Screen.width / (float)Mathf.Max(1, Screen.height);
+        overlay.SetVector(Pulse, new Vector4(Mathf.Clamp01(death), Mathf.Clamp01(damage),
+            Mathf.Clamp01(shot), aspect));
+        Graphics.DrawTexture(new Rect(0, 0, Screen.width, Screen.height),
+            Texture2D.whiteTexture, overlay);
+    }
+}

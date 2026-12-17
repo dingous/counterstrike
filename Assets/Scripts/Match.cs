@@ -8,20 +8,24 @@ using UnityEngine;
 public class Pilot
 {
     public int id, station, hp = 100, ammo = 17, score, hits, shots;
+    public int taken, attacker, loss, victim, dealt, remaining, life;
     public float reload, respawn;
     public Vector3 pos;
     [NonSerialized] public float seen, cooldown;
     [NonSerialized] public int seq, trigger, magazine;
     public Quaternion Facing => Quaternion.Euler(0, station * 45, 0);
     public Vector3 Home => Facing * (Vector3.back * 2.6f);
-    public string Name => id < 0 ? "BOT " + (-id) : "P" + (id + 1);
+    public static string Label(int id) => id < 0 ? "BOT " + (-id) : "P" + (id + 1);
+    public string Name => Label(id);
+    public const float ReturnDelay = 2.5f;
 }
 
 [Serializable]
 public class Command
 {
     public int seq, trigger, magazine;
-    public Vector3 lean, aim;
+    public Vector3 lean, shotLean, aim;
+    public int shotTick, life, shotLife;
 }
 
 [Serializable]
@@ -30,6 +34,23 @@ public class Match
     public int tick, you, winner = int.MinValue;
     public List<Pilot> players = new List<Pilot>();
     public bool Over => winner != int.MinValue;
+    [NonSerialized] public bool dirty;
+    // Ring of recently transmitted positions. Never let a hit cross a respawn.
+    struct Pose
+    {
+        public int tick, id, life;
+        public float time;
+        public Vector3 position;
+    }
+    readonly Pose[,] history = new Pose[8,8];
+    public void Record()
+    {
+        tick++;
+        foreach (var p in players)
+            history[tick & 7,p.station] = new Pose { tick = tick, id = p.id,
+                life = p.hp > 0 ? p.life : -1, position = p.pos, time = Time.unscaledTime };
+        dirty = false;
+    }
     public Pilot Find(int id)
     {
         foreach (var p in players) if (p.id == id) return p;
@@ -52,8 +73,7 @@ public class Match
 
     public void Apply(int id, Command cmd)
     {
-        if (cmd == null || cmd.seq <= 0 || !(cmd.lean.sqrMagnitude <= 1) ||
-            !(Mathf.Abs(cmd.aim.sqrMagnitude - 1) < .01f)) return;
+        if (cmd == null || cmd.seq <= 0 || !(cmd.lean.sqrMagnitude <= 1)) return;
         var p = Find(id) ?? Join(id);
         if (p == null || cmd.seq <= p.seq) return;
         p.seen = Time.time;
@@ -61,24 +81,43 @@ public class Match
         bool fire = cmd.trigger > p.trigger, load = cmd.magazine > p.magazine;
         p.trigger = cmd.trigger;
         p.magazine = cmd.magazine;
-        if (Over || p.hp <= 0) return;
+        if (Over || p.hp <= 0 || cmd.life != p.life) return;
         p.pos = p.Home + p.Facing * Vector3.ClampMagnitude(cmd.lean, .42f);
         if (p.reload > 0) return;
         if (load && p.ammo < 17) p.reload = 1.4f;
-        else if (fire && p.cooldown <= 0 && p.ammo > 0)
+        else if (fire && cmd.shotLife == p.life && p.cooldown <= 0 && p.ammo > 0 &&
+            cmd.shotLean.sqrMagnitude <= .177f && Mathf.Abs(cmd.aim.sqrMagnitude - 1) < .01f)
         {
+            dirty = true;
             p.shots++;
             p.cooldown = .21f;
             if (--p.ammo == 0) p.reload = 1.4f;
             var direction = p.Facing * cmd.aim.normalized;
+            var origin = p.Home + p.Facing * cmd.shotLean;
             Pilot victim = null;
             float nearest = 10;
             foreach (var other in players)
             {
                 if (other == p || other.hp <= 0) continue;
-                Vector3 delta = other.pos - p.pos;
+                var position = other.pos;
+                if (id > 0 && cmd.shotTick > 0)
+                {
+                    var sample = history[cmd.shotTick & 7,other.station];
+                    if (sample.tick == cmd.shotTick && Time.unscaledTime - sample.time <= .15f)
+                    {
+                        if (sample.id != other.id || sample.life != other.life) continue;
+                        position = sample.position;
+                    }
+                }
+                Vector3 delta = position - origin;
                 float depth = Vector3.Dot(delta, direction);
-                if (depth <= 0 || depth >= nearest || (delta - depth * direction).sqrMagnitude > .0841f) continue;
+                if (depth <= 0 || depth >= nearest) continue;
+                // Drones face the camera. Their wings are wider than their body is tall.
+                Vector3 miss = delta - depth * direction;
+                float vertical = Vector3.Dot(miss, Vector3.Cross(direction,
+                    Vector3.Cross(Vector3.up,direction).normalized));
+                float horizontalSq = Mathf.Max(0, miss.sqrMagnitude - vertical * vertical);
+                if (horizontalSq / (.28f * .28f) + vertical * vertical / (.155f * .155f) > 1) continue;
                 nearest = depth;
                 victim = other;
             }
@@ -88,10 +127,16 @@ public class Match
 
     void Damage(Pilot attacker, Pilot target, int amount)
     {
+        dirty = true;
         attacker.hits++;
-        target.hp = Mathf.Max(0, target.hp - amount);
+        target.taken++;
+        attacker.victim = target.id;
+        target.attacker = attacker.id;
+        attacker.dealt = target.loss = Mathf.Min(target.hp, amount);
+        target.hp -= target.loss;
+        attacker.remaining = target.hp;
         if (target.hp > 0) return;
-        target.respawn = 2.5f;
+        target.respawn = Pilot.ReturnDelay;
         if (++attacker.score >= 5) winner = attacker.id;
     }
 
@@ -114,6 +159,8 @@ public class Match
                 if (p.respawn <= 0)
                 {
                     p.hp = 100;
+                    p.life++;
+                    dirty = true;
                     p.ammo = 17;
                     p.reload = 0;
                     p.cooldown = p.id < 0 ? 1.8f : 0;

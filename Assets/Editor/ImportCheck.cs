@@ -8,6 +8,12 @@ internal static class ImportCheck
     public static void Validate()
     {
         ArenaSetup.Configure();
+        var music = Resources.Load<AudioClip>("Defeat");
+        var impact = Resources.Load<Shader>("Impact");
+        if (!music || music.length <= 0 || music.length > Pilot.ReturnDelay ||
+            !impact || ShaderUtil.ShaderHasError(impact))
+            throw new InvalidOperationException("Falha ao importar efeitos de combate.");
+        Debug.Log($"Impact FX imported: {impact.name}, {music.samples} samples, {music.frequency} Hz.");
         var gun = Resources.Load<GameObject>("Pistol");
         var surface = Resources.Load<Material>("Glock/Glock");
         var mesh = gun.GetComponentInChildren<MeshFilter>().sharedMesh;

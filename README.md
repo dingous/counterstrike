@@ -10,6 +10,14 @@ Protótipo de tiro em primeira pessoa para Android com ARCore. A câmera mostra 
 4. Gire o aparelho para mirar nos drones. Ciano identifica outros jogadores e coral identifica bots. Toque em **Tiro** para disparar e no contador para recarregar. O carregador tem 17 disparos. A recarga automática leva 1,4 s. Três acertos eliminam um drone com vida cheia. O retorno leva 2,5 s.
 5. No Editor, arraste com o botão direito para mirar, use espaço para disparar e R para recarregar. A simulação usa fundo sólido.
 
+## O que aparece em cada celular
+
+O anfitrião é P1 e o primeiro convidado é P2. Cada jogador vê sua identificação no canto superior esquerdo e a do adversário sobre o drone. Ao tocar em **Tiro**, o clarão e o recuo são locais. A mira muda para ciano somente após a confirmação do anfitrião.
+
+Se P1 acerta P2 com a vida cheia, P1 vê **ACERTO EM P2 −34 • 66 DE VIDA**. P2 vê as bordas vermelhas, **P1 ATINGIU VOCÊ −34** e o contador de vida cai para 66. Os avisos exibem o último impacto de cada tipo. O golpe fatal informa a eliminação nos dois aparelhos. Quem morreu vê o sangue escorrer por 2,5 segundos e ouve uma composição original de 2,25 segundos. Use **MÚSICA ON/OFF** para alternar o áudio de derrota. A eliminação final também exibe a animação antes do placar.
+
+Os dois celulares precisam da mesma versão do jogo. O protocolo binário AFS2 substitui o anterior. Cada comando ocupa 64 bytes e cada atualização de partida ocupa 20 bytes mais 80 por participante, antes dos cabeçalhos de rede. O anfitrião envia o estado periodicamente e antecipa o envio após disparos aceitos, dano ou retorno. O comando repete o último disparo com sua mira e posição originais. O anfitrião ignora duplicatas e consulta o histórico de posições por até 150 ms. Se o registro já expirou, usa a posição atual. Atrasos maiores ou perdas prolongadas ainda podem afetar o resultado.
+
 ## Implementação e limites
 
 O anfitrião calcula acertos, cadência, vida, retorno e resultado. Os clientes enviam direção, deslocamento relativo limitado a 42 cm, comandos e números de sequência. A rede não transmite imagens da câmera. O protocolo UDP não tem autenticação nem criptografia. Use somente em rede confiável. A sala termina quando o anfitrião sai.
