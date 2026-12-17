@@ -11,6 +11,7 @@ public static class Menu
     static string ip = "";
     static Texture2D logo;
     static bool credits;
+    static bool privacy;
     static GUIStyle label, field;
     static float scale, left, top;
 
@@ -73,6 +74,21 @@ public static class Menu
             Text(title, Application.productName, 44, Color.white, true);
         Text(Box(494, 18, 598, 80), status, 21, ready ? Ice : Coral, true, TextAnchor.MiddleRight);
 
+        if (privacy)
+        {
+            Fill(Box(24,116,1072,462),Card,20);
+            Text(Box(54,136,1012,52),"CÂMERA E PRIVACIDADE",28,Ice,true);
+            Text(Box(54,190,1012,238),
+                "A câmera permite posicionar os adversários no ambiente. O jogo não grava nem envia as imagens aos outros jogadores.\n\n" +
+                "O Google fornece o Google Play Services para RA (ARCore). O Google trata dados desse serviço conforme a Política de Privacidade do Google.\n\n" +
+                "No multiplayer, os aparelhos trocam dados de movimento e da partida pela rede local, sem criptografia. Use apenas Wi-Fi de confiança.",22,Soft);
+            if (Button(Box(54,452,310,74),"POLÍTICA DO GOOGLE",true,Ice))
+                Application.OpenURL("https://policies.google.com/privacy?hl=pt-BR");
+            if (Button(Box(384,452,272,74),"ARCORE",true,Ice))
+                Application.OpenURL("https://support.google.com/ar?p=how-google-play-services-for-ar-handles-your-data");
+            if (Button(Box(780,452,286,74),"VOLTAR",true,Coral)) privacy = false;
+            return;
+        }
         if (credits)
         {
             Fill(Box(24,116,1072,462),Card,20);
@@ -113,8 +129,8 @@ public static class Menu
             Text(Box(490, 359, 306, 70), "Ex. 192.168.0.12", 22, Soft);
         if (Button(Box(826, 359, 246, 70), "ENTRAR", ready && ip.Trim().Length > 0, Ice)) choice = 2;
 
-        Text(Box(27, 460, 862, 52), "Glock 17    /    Soldados e drones    /    Vence quem fizer 5 baixas",
-            21, Color.white, true, TextAnchor.MiddleCenter);
+        Text(Box(24, 460, 526, 52), "Usa Google Play Services para RA (ARCore)", 20, Color.white, true, TextAnchor.MiddleCenter);
+        if (Button(Box(568,460,316,52),"CÂMERA E PRIVACIDADE",true,Ice)) privacy = true;
         if (Button(Box(902,460,194,52),"CRÉDITOS",true,Soft)) credits = true;
         Fill(Box(24, 519, 1072, 65), Ink, 13);
         bool failed = !string.IsNullOrEmpty(error);
