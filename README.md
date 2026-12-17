@@ -43,3 +43,9 @@ Os arquivos originais vieram do [acervo de personagens do projeto 3d-fps](https:
 - A pose de mira vem da Universal Animation Library de [Quaternius](https://quaternius.com), CC0. O deslocamento lateral vem de [100STYLE](https://zenodo.org/records/8127870) de Ian Mason, Sebastian Starke e Taku Komura, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os clipes já haviam sido adaptados ao esqueleto pela distribuição.
 
 Para reconstruir `Assets/Resources/Operators.squad`, execute `python Tools/pack_bots.py` com NumPy e Pillow. A conversão unifica as peças, omite o headset solto, transfere as cores para os vértices, adapta pesos e pivôs ao esqueleto comum e combina a mira com os passos laterais. O importador Unity cria duas malhas e três clipes compartilhados. O jogo usa o arquivo convertido e não requer Python no dispositivo.
+
+## E2E local no Unity
+
+O método de editor `Arena.RunE2E` abre a cena do jogo em Play Mode, executa treino, sala mista e duelo com dois controladores no mesmo processo e sockets UDP em 127.0.0.1. Ele usa a porta 38471, requer um dispositivo gráfico e testa os comandos diretamente nos controladores. A captura da câmera e as verificações por pixel dos efeitos são independentes da interface de toque.
+
+Em Windows, para uma execução autorizada, inicie o editor em baixa prioridade com afinidade de um núcleo, áudio desligado e os argumentos `-batchmode -force-d3d11 -noaudio -disableAudio -job-worker-count 1 -buildTarget Android -projectPath "<pasta do projeto>" -executeMethod Arena.RunE2E -logFile "<caminho do log>"`. O próprio teste encerra o editor. Não passe `-quit` ou `-nographics`. Confira a linha `[E2E] PASS`, o código de saída zero e as imagens em `Logs/`. A simulação não avalia ARCore físico, toques, latência entre aparelhos, reprodução de áudio ou desempenho em Android.

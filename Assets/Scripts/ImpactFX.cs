@@ -32,10 +32,14 @@ public static class ImpactFX
         if ((death <= 0 && damage <= 0 && shot <= 0) || !overlay ||
             Event.current.type != EventType.Repaint) return;
 
-        float aspect = Screen.width / (float)Mathf.Max(1, Screen.height);
+        Render(new Rect(0,0,Screen.width,Screen.height),death,damage,shot);
+    }
+
+    internal static void Render(Rect bounds, float death, float damage, float shot)
+    {
+        float aspect = bounds.width / Mathf.Max(1, bounds.height);
         overlay.SetVector(Pulse, new Vector4(Mathf.Clamp01(death), Mathf.Clamp01(damage),
             Mathf.Clamp01(shot), aspect));
-        Graphics.DrawTexture(new Rect(0, 0, Screen.width, Screen.height),
-            Texture2D.whiteTexture, overlay);
+        Graphics.DrawTexture(bounds,Texture2D.whiteTexture,overlay);
     }
 }

@@ -125,8 +125,15 @@ public sealed partial class Arena : MonoBehaviour
     {
         if (game == null) return;
         if (Input.GetKeyDown(KeyCode.Escape)) { Leave(); return; }
-        if (lan != null) lan.Poll(ref game, ref lastUpdate);
-        if (client && Time.time - lastUpdate > 7) { Leave("Sem resposta. Confira o IP e a rede ou se a sala está cheia."); return; }
+        if (lan != null && !game.Over) lan.Poll(ref game, ref lastUpdate);
+        // Keep the final result locally even after the host closes its socket.
+        // The host continues to retransmit it in case the first datagram was lost.
+        if (client && game.Over && lan != null)
+        {
+            lan.Dispose();
+            lan = null;
+        }
+        if (client && !game.Over && Time.time - lastUpdate > 7) { Leave("Sem resposta. Confira o IP e a rede ou se a sala está cheia."); return; }
 
         var cam = view.Cam;
         var inverse = Quaternion.Inverse(heading);

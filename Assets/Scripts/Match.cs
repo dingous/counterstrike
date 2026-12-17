@@ -73,7 +73,7 @@ public class Match
 
     public void Apply(int id, Command cmd)
     {
-        if (cmd == null || cmd.seq <= 0 || !(cmd.lean.sqrMagnitude <= 1)) return;
+        if (Over || cmd == null || cmd.seq <= 0 || !(cmd.lean.sqrMagnitude <= 1)) return;
         var p = Find(id) ?? Join(id);
         if (p == null || cmd.seq <= p.seq) return;
         p.seen = Time.time;
@@ -81,7 +81,7 @@ public class Match
         bool fire = cmd.trigger > p.trigger, load = cmd.magazine > p.magazine;
         p.trigger = cmd.trigger;
         p.magazine = cmd.magazine;
-        if (Over || p.hp <= 0 || cmd.life != p.life) return;
+        if (p.hp <= 0 || cmd.life != p.life) return;
         p.pos = p.Home + p.Facing * Vector3.ClampMagnitude(cmd.lean, .42f);
         if (p.reload > 0) return;
         if (load && p.ammo < 17) p.reload = 1.4f;

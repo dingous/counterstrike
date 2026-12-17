@@ -13,3 +13,10 @@
 *.keystore
 *.jks
 .env*
+
+# Local XR defaults created by the Unity editor on first Play Mode entry.
+/Assets/XR/UserSimulationSettings/
+/Assets/XR/UserSimulationSettings.meta
+/Assets/XR/Resources.meta
+/Assets/XR/Resources/ARCoreRuntimeSettings.asset*
+/Assets/XR/Resources/XRSimulationRuntimeSettings.asset*
