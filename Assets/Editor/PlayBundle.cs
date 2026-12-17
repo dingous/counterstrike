@@ -24,7 +24,7 @@ public static class PlayBundle
         PlayerSettings.Android.keyaliasName = "firstshoot";
         PlayerSettings.Android.keystorePass = password;
         PlayerSettings.Android.keyaliasPass = password;
-        string output = Path.GetFullPath("Build/FirstShootAR-1.aab");
+        string output = Path.GetFullPath($"Build/FirstShootAR-{PlayerSettings.Android.bundleVersionCode}.aab");
         Directory.CreateDirectory(Path.GetDirectoryName(output));
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
             scenes = new[] { "Assets/Arena.unity" },
@@ -41,7 +41,13 @@ public static class PlayBundle
 public sealed class PlayGradle : UnityEditor.Android.IPostGenerateGradleAndroidProject
 {
     public int callbackOrder => 9999;
-    public void OnPostGenerateGradleAndroidProject(string path) => PlayPermissions.Prepare(path);
+    public void OnPostGenerateGradleAndroidProject(string path)
+    {
+        PlayPermissions.Prepare(path);
+        var properties = Path.Combine(path, "..", "gradle.properties");
+        if (File.Exists(properties))
+            File.AppendAllText(properties, "\norg.gradle.parallel=false\norg.gradle.workers.max=1\n");
+    }
 }
 #endif
 
@@ -54,26 +60,30 @@ public static class PlayPermissions
         string original = System.IO.Path.Combine(library, "libs", "unityandroidpermissions.aar");
         if (!System.IO.File.Exists(original)) return;
         string copy = original + ".tmp";
-        System.IO.File.Copy(original, copy, true);
+        // Recreate the zip. In-place updates can leave stale sizes in local
+        // headers, which Jetifier rejects when reading the stream.
         try
         {
-            using (var zip = System.IO.Compression.ZipFile.Open(copy, System.IO.Compression.ZipArchiveMode.Update))
+            using (var source = System.IO.Compression.ZipFile.OpenRead(original))
+            using (var stream = File.Create(copy))
+            using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create))
             {
-                foreach (string path in new[] { "AndroidManifest.xml", "aapt/AndroidManifest.xml" })
+                foreach (var entry in source.Entries)
                 {
-                    var entry = zip.GetEntry(path);
-                    if (entry == null) continue;
-                    string xml;
-                    using (var reader = new System.IO.StreamReader(entry.Open())) xml = reader.ReadToEnd();
-                    const string oldName = "package=\"com.google.ar.core\"";
-                    if (!xml.Contains(oldName)) continue;
-                    entry.Delete();
-                    using (var writer = new System.IO.StreamWriter(zip.CreateEntry(path).Open()))
-                        writer.Write(xml.Replace(oldName, "package=\"br.com.dingous.arenaar.permissions\""));
+                    var target = zip.CreateEntry(entry.FullName);
+                    using var input = entry.Open();
+                    using var output = target.Open();
+                    if (entry.FullName == "AndroidManifest.xml")
+                    {
+                        using var reader = new StreamReader(input);
+                        using var writer = new StreamWriter(output);
+                        writer.Write(reader.ReadToEnd().Replace("package=\"com.google.ar.core\"",
+                            "package=\"br.com.dingous.arenaar.permissions\""));
+                    }
+                    else input.CopyTo(output);
                 }
             }
-            System.IO.File.Delete(original);
-            System.IO.File.Move(copy, original);
+            File.Replace(copy, original, null);
         }
         finally { if (System.IO.File.Exists(copy)) System.IO.File.Delete(copy); }
     }

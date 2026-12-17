@@ -1,5 +1,16 @@
 # First Shoot AR no Google Play
 
+## Versão 0.2.0 (código 2) · 17 de dezembro de 2026
+
+O Google Play confirmou uma mudança enviada para revisão na faixa de teste fechado Alpha, com lançamento para 100% dos testadores elegíveis após aprovação. A versão 1 já aparecia disponível para os testadores selecionados. A cobertura permaneceu em 1.816 modelos de telefone e 234 de tablet.
+
+- SHA-256 do AAB assinado em ARM64 `AC46B670288DF296BC888BF1DACEEE257A3A08C20AFE5C79156E22B13742D64E`. O Console confirmou os símbolos nativos anexados. Restou o aviso de ausência de arquivo de desofuscação R8/ProGuard.
+- E2E em simulação no Unity com áudio desativado, 56 verificações aprovadas. Evidências locais em `Build/E2E-2`. Sem validação de câmera ou profundidade em celulares físicos.
+- A publicação do servidor Dingous incluiu o código `80b39745`. Dez verificações locais e cinco em uma sala privada no servidor público via WebSocket passaram com clientes simulados. A API e as páginas verificadas voltaram a responder após erros temporários durante a inicialização.
+- [Notas da versão](pt-BR.md) e [política de privacidade atualizada](privacidade.html). A política publicada foi conferida com o arquivo local.
+
+## Histórico da versão 0.1.0
+
 Em 17 de dezembro de 2026, a Dingous enviou a versão Android 0.1.0 (código 1) para análise no teste fechado Alpha. O Console confirmou o envio para revisão. A aprovação e a disponibilidade para os testadores dependem do Google Play.
 
 - Pacote `br.com.dingous.arenaar`, ARM64, Android API 26 a partir da instalação, SDK alvo 36. Exige ARCore e câmera, com profundidade opcional.

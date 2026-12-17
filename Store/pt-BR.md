@@ -2,7 +2,7 @@
 
 ## Descrição curta
 
-Enfrente bots ou amigos no mesmo Wi-Fi em duelos de realidade aumentada.
+Enfrente bots e amigos em duelos de realidade aumentada online ou por Wi-Fi.
 
 ## Descrição completa
 
@@ -12,9 +12,15 @@ Treine contra três soldados virtuais ou abra uma sala no Wi-Fi para jogar com a
 
 O carregador tem 17 disparos. Toque no contador para recarregar antes que a munição acabe. A mira fica ciano quando o anfitrião confirma o acerto. Quem sofreu o dano vê quem acertou e quanto perdeu de vida.
 
-Para entrar em uma sala, digite o endereço IP exibido pelo anfitrião. Use uma rede privada de confiança. Cada celular tem sua própria arena virtual. O jogo não detecta pessoas nem exige que os jogadores apontem os celulares uns para os outros.
+Na aba Online, compartilhe o código de seis dígitos da sala ou escolha Partida rápida para encontrar outros jogadores. No Wi-Fi local, escolha uma das salas detectadas em uma rede privada de confiança. Cada celular tem sua própria arena virtual. O jogo não detecta pessoas nem exige que os jogadores apontem os celulares uns para os outros.
+
+Mostre o piso para ajustar a altura dos soldados. Procure uma segunda pistola em uma superfície livre. Em aparelhos compatíveis com ARCore Depth, use a mira laser para medir distâncias e treine contra bots que usam obstáculos reais como cobertura no AR HARD.
 
 Requer câmera e aparelho compatível com Google Play Services para RA (ARCore). Jogue em local livre e iluminado. Fique parado e mire somente nos alvos virtuais.
+
+## Notas da versão 0.2.0
+
+Crie salas online por código ou entre em uma partida rápida. No Wi-Fi, encontre salas automaticamente. Experimente o treino AR HARD, a mira laser e a coleta de uma segunda pistola. Jogue na vertical ou horizontal com novos efeitos de tiro, recarga e impacto.
 
 ## Notas da versão 0.1.0
 
