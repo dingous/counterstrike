@@ -1,143 +1,253 @@
 using UnityEngine;
 
-// Solo only. Lane endpoints stay in the original tracked room, independent of the phone's yaw.
+// All navigation and cover checks use room coordinates. Only the Match API
+// uses the old station frame, so nothing about the room goes on the wire.
 public sealed class HardCover
 {
-    struct Lane
+    struct Patrol
     {
-        public Vector3 hide, peek;
-        public float timer, exposed;
-        public bool movingOut, sheltered;
+        public Vector3 eye, goal, waypoint;
+        public float wait, exposed, deadline;
+        public bool travelling, seekCover, placed;
+        public int taken;
     }
-    readonly Lane[] lanes = new Lane[3];
+    readonly Patrol[] bots = new Patrol[3];
     readonly RoomDepth room;
-    readonly Vector3 origin;
-    readonly Quaternion heading;
-    readonly Vector3 home;
-    public int Shelters { get; private set; }
+    readonly HouseMap map;
+    readonly Vector3 origin, home;
+    readonly Quaternion heading, inverse;
+    readonly Camera camera;
+    float nextSpawn;
+    int revision;
+    public bool UsesDepth { get; }
+    public int Capacity { get; private set; }
     public float ShotRange { get; private set; }
     public float BlockedUntil { get; private set; }
+    float EyeY => room.EyeOffset(Vector3.zero);
 
-    public HardCover(RoomDepth depth, Vector3 position, Quaternion rotation, Vector3 playerHome)
+    public HardCover(RoomDepth depth, Vector3 position, Quaternion rotation, Vector3 playerHome,
+        bool useDepth = true, Camera cam = null)
     {
         room = depth;
         origin = position;
         heading = rotation;
+        inverse = Quaternion.Inverse(rotation);
         home = playerHome;
+        camera = cam;
+        UsesDepth = useDepth;
+        map = new HouseMap(depth, position, useDepth);
+        revision = depth.MapVersion;
     }
 
     public Vector3 World(Vector3 pos) => origin + heading * (pos - home);
-
-    // Search the three sectors for a visible shooting position next to a nearer surface.
-    // A solid wall is a range limit, not a hiding place without a way back out.
-    public bool Scan(Camera camera)
+    Vector3 Local(Vector3 pos) => home + inverse * (pos - origin);
+    static float GroundSq(Vector3 a, Vector3 b)
     {
-        float y = room.EyeOffset(origin);
-        Shelters = 0;
-        float half = Mathf.Clamp(.88f / Mathf.Abs(camera.projectionMatrix.m00), .32f, 1.1f);
-        for (int i = 0; i < lanes.Length; i++)
-        {
-            float center = (i == 0 ? 0 : i == 1 ? -1 : 1) * half * .67f;
-            float best = -1;
-            bool sheltered = false;
-            for (int j = -5; j <= 5; j++)
-            {
-                float slope = center + j * half * .047f;
-                for (float z = 4.5f; z >= 1.49f; z -= .25f)
-                {
-                    var peek = home + new Vector3(slope*z, y, z);
-                    var eye = World(peek);
-                    var chest = eye - Vector3.up * .35f;
-                    var side = heading * Vector3.right;
-                    if (!room.Clear(eye) || !room.Clear(chest) ||
-                        !room.Clear(chest - side*.13f) || !room.Clear(chest + side*.13f)) continue;
-                    float score = z - .14f * Mathf.Abs(j);
-                    if (score > best)
-                    {
-                        best = score;
-                        lanes[i].hide = lanes[i].peek = peek;
-                    }
-                    for (int sign = -1; sign <= 1; sign += 2)
-                    for (int step = 1; step <= 6; step++)
-                    {
-                        float dx = sign * step * .16f;
-                        if (Mathf.Abs(slope + dx/z - center) > half*.34f) break;
-                        Vector3 hide = peek + Vector3.right * dx;
-                        Vector3 head = World(hide);
-                        float front = room.Range(head);
-                        float body = room.Range(head - Vector3.up*.35f);
-                        if (front < .45f || body < .45f) continue;
-                        float gap = (head-origin).magnitude - front;
-                        if (gap < .22f || (head-Vector3.up*.35f-origin).magnitude - body < .2f) continue;
-                        // Prefer an edge wide enough to hide the shoulders as well as the face.
-                        float margin = room.Clear(head - side*.14f) || room.Clear(head + side*.14f) ? 0 : 2;
-                        float value = score + 10 + margin - Mathf.Abs(dx) - Mathf.Abs(gap-.5f);
-                        if (value <= best) continue;
-                        best = value;
-                        lanes[i].hide = hide;
-                        lanes[i].peek = peek;
-                        sheltered = true;
-                    }
-                    break;
-                }
-            }
-            if (best < 0) return false;
-            lanes[i].sheltered = sheltered;
-            if (sheltered) Shelters++;
-            else
-            {
-                // An open lane still allows a short strafe, never a fabricated obstacle.
-                var peek = lanes[i].peek;
-                for (int sign = -1; sign <= 1; sign += 2)
-                {
-                    var step = peek + Vector3.right * sign * .35f;
-                    if (Mathf.Abs(step.x / (step.z-home.z) - center) > half*.32f ||
-                        !room.Clear(World(step)) || !room.Clear(World(step)-Vector3.up*.35f)) continue;
-                    lanes[i].hide = step;
-                    break;
-                }
-            }
-            lanes[i].timer = .55f + i*.55f;
-        }
+        var d = a-b;
+        return d.x*d.x + d.z*d.z;
+    }
+    bool Separate(int index, Vector3 p)
+    {
+        for (int i=0; i<bots.Length; i++)
+            if (i != index && bots[i].placed && GroundSq(bots[i].eye,p) < .54f*.54f) return false;
         return true;
     }
 
-    public void Place(Pilot bot) => bot.pos = lanes[-bot.id-1].hide;
+    bool Clear(Vector3 p) => !UsesDepth || room.Clear(p) && !map.Hidden(room.CameraPosition,p);
+    public bool Visible(Pilot bot) => Supported(bot) && Clear(World(bot.pos));
+    public bool Supported(Pilot bot) => bots[-bot.id-1].placed;
 
-    public void AlignFloor(Pilot bot, float offset)
+    bool Spawn(int index, Camera cam)
     {
-        ref Lane lane = ref lanes[-bot.id-1];
-        lane.hide.y = lane.peek.y = bot.pos.y = home.y + offset;
+        var observer = room.CameraPosition;
+        float best = float.NegativeInfinity;
+        Vector3 choice = default;
+        // Sample a bounded subset even in a large house. Prefer open floor
+        // in front of the player. Looking at the floor need not show the head.
+        int stride = Mathf.Max(1,map.Count/480);
+        for (int i=Random.Range(0,stride); i<map.Count; i+=stride)
+        {
+            var p = map.Cell(i);
+            float d = GroundSq(p,observer);
+            if (d < 1.35f*1.35f || d > 24 || !Separate(index,p)) continue;
+            var screen = cam.WorldToViewportPoint(p + Vector3.up*.65f);
+            if (screen.z < .1f || screen.x < .04f || screen.x > .96f) continue;
+            p.y = EyeY;
+            float score = -Mathf.Abs(d-8) - Mathf.Abs(screen.x-.5f)*4;
+            if (score <= best) continue;
+            if (UsesDepth)
+            {
+                var chest = p - Vector3.up*.35f;
+                var lower = p - Vector3.up*1.1f;
+                if (map.Hidden(observer,p) || map.Hidden(observer,chest)) continue;
+                if (room.InView(p) && !room.Clear(p) || room.InView(chest) && !room.Clear(chest)) continue;
+                if (!room.InView(p) && !room.InView(chest) && !room.Clear(lower)) continue;
+            }
+            if (!room.Supports(p,.17f)) continue;
+            best = score;
+            choice = p;
+        }
+        if (float.IsNegativeInfinity(best)) return false;
+        bots[index] = new Patrol { eye=choice, placed=true, wait=.2f+index*.35f, seekCover=true };
+        return true;
+    }
+
+    public bool Scan(Camera cam)
+    {
+        if (!room.FloorReady || UsesDepth && !room.Fresh) return false;
+        map.Refresh();
+        Capacity = 0;
+        System.Array.Clear(bots,0,bots.Length);
+        while (Capacity < bots.Length && Spawn(Capacity,cam)) Capacity++;
+        return Capacity > 0;
+    }
+
+    public void Refresh(Match match)
+    {
+        map.Refresh();
+        if (revision != room.MapVersion)
+        {
+            revision = room.MapVersion;
+            System.Array.Clear(bots,0,bots.Length);
+        }
+        if (!room.FloorReady || UsesDepth && !room.Fresh) return;
+        for (int i=0;i<Capacity;i++)
+        {
+            ref var b = ref bots[i];
+            if (!b.placed) continue;
+            b.eye.y = EyeY;
+            if (!map.Walkable(b.eye) || !room.Supports(b.eye,.15f))
+            {
+                b.placed = false;
+                continue;
+            }
+            match.Find(-i-1).pos = Local(b.eye);
+        }
+        if (camera == null || Time.unscaledTime < nextSpawn) return;
+        nextSpawn = Time.unscaledTime + .65f;
+        for (int i=0; i<bots.Length; i++)
+        {
+            if (bots[i].placed) continue;
+            if (Spawn(i,camera))
+            {
+                var p = match.Find(-i-1) ?? match.Join(-i-1);
+                Capacity = Mathf.Max(i+1,Capacity);
+                Place(p);
+            }
+            break;
+        }
+    }
+
+    public void Place(Pilot bot)
+    {
+        ref var b = ref bots[-bot.id-1];
+        b.travelling = false;
+        b.taken = bot.taken;
+        b.exposed = 0;
+        if (b.placed) bot.pos = Local(b.eye);
     }
 
     public void Capture(Vector3 eye, Vector3 aim)
     {
+        if (!UsesDepth) return;
         ShotRange = room.Fresh ? Mathf.Max(0, room.Range(eye + aim * 3f) - .075f) : 0;
         BlockedUntil = 0;
     }
 
     public bool Blocks(float distance)
     {
-        if (ShotRange >= distance) return false;
+        if (!UsesDepth || ShotRange >= distance) return false;
         BlockedUntil = Time.unscaledTime + .42f;
         return true;
     }
 
-    public bool Visible(Pilot bot) => room.Clear(World(bot.pos));
+    bool Concealed(Vector3 p)
+    {
+        var observer = room.CameraPosition;
+        var chest = p - Vector3.up*.35f;
+        var side = Vector3.Cross(Vector3.up,p-observer).normalized*.22f;
+        return map.Hidden(observer,p) && map.Hidden(observer,chest) &&
+            map.Hidden(observer,chest-side) && map.Hidden(observer,chest+side);
+    }
+
+    bool Plan(int index, ref Patrol b)
+    {
+        if (map.Count < 2) return false;
+        var observer = room.CameraPosition;
+        float best = float.NegativeInfinity;
+        int start = Random.Range(0,map.Count);
+        int stride = Mathf.Max(1,map.Count/96);
+        for (int n=0; n<map.Count; n+=stride)
+        {
+            var p = map.Cell((n+start)%map.Count);
+            p.y = EyeY;
+            float distance = GroundSq(p,b.eye);
+            float player = GroundSq(p,observer);
+            if (distance < .16f || player < 1.2f || !Separate(index,p)) continue;
+            // Prefer cover on retreat, then a firing position. Unseen areas
+            // stay in the patrol pool, including previously scanned rooms.
+            float score = Random.value * 2 - Mathf.Abs(Mathf.Sqrt(distance)-3)*.35f;
+            if (UsesDepth && b.seekCover && Concealed(p)) score += 8;
+            else if (!b.seekCover && Clear(p)) score += 6;
+            if (player > 64) score -= Mathf.Sqrt(player)*.3f;
+            if (score <= best) continue;
+            best = score;
+            b.goal = p;
+        }
+        if (float.IsNegativeInfinity(best) || !map.NextStep(b.eye,b.goal,out b.waypoint)) return false;
+        b.deadline = 14;
+        b.seekCover = !b.seekCover;
+        return true;
+    }
 
     public bool MoveAndAim(Pilot bot, float dt)
     {
-        ref Lane lane = ref lanes[-bot.id-1];
-        var destination = lane.movingOut ? lane.peek : lane.hide;
-        bot.pos = Vector3.MoveTowards(bot.pos, destination, dt * 1.05f);
-        if (bot.pos == destination && (lane.timer -= dt) <= 0)
+        int index = -bot.id-1;
+        ref var b = ref bots[index];
+        if (!b.placed || !room.FloorReady || (UsesDepth && !room.Fresh))
         {
-            lane.movingOut = !lane.movingOut;
-            lane.timer = lane.movingOut ? Random.Range(1.25f,2.1f) : Random.Range(.75f,1.6f);
+            b.exposed = 0;
+            return false;
         }
-        var muzzle = World(bot.pos) - Vector3.up * .14f - heading * Vector3.right * .14f;
-        bool clear = (!lane.sheltered || lane.movingOut) && Visible(bot) && room.Clear(muzzle);
-        lane.exposed = clear ? lane.exposed + dt : 0;
-        return lane.exposed >= .45f;
+        if (b.taken != bot.taken)
+        {
+            b.taken = bot.taken;
+            b.travelling = false;
+            b.seekCover = true;
+            b.wait = 0;
+        }
+        if (!b.travelling && (b.wait -= dt) <= 0)
+        {
+            b.travelling = Plan(index,ref b);
+            b.wait = .35f;
+        }
+        if (b.travelling)
+        {
+            b.exposed = 0;
+            b.waypoint.y = b.eye.y;
+            var next = Vector3.MoveTowards(b.eye,b.waypoint,.92f*Mathf.Min(dt,.1f));
+            if ((b.deadline -= dt) <= 0 || !Separate(index,next) ||
+                GroundSq(next,room.CameraPosition) < .72f && GroundSq(next,room.CameraPosition) < GroundSq(b.eye,room.CameraPosition) ||
+                !map.CanWalk(b.eye,next) || !room.Supports(next,.15f))
+            {
+                b.travelling = false;
+                return false;
+            }
+            b.eye = next;
+            bot.pos = Local(next);
+            if (next == b.waypoint)
+            {
+                if (GroundSq(next,b.goal) < .01f || !map.NextStep(next,b.goal,out b.waypoint))
+                {
+                    b.travelling = false;
+                    b.wait = Random.Range(1f,2.1f);
+                }
+            }
+            return false;
+        }
+        var side = Vector3.Cross(Vector3.up,b.eye-room.CameraPosition).normalized;
+        bool clear = Clear(b.eye) && Clear(b.eye-Vector3.up*.14f-side*.14f);
+        b.exposed = clear ? b.exposed + dt : 0;
+        return b.exposed >= .45f;
     }
 }

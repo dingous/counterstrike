@@ -7,10 +7,10 @@ public sealed class BotView : MonoBehaviour
     static readonly int Tint = Shader.PropertyToID("_Tint");
     static Material uniform;
     Animation motion;
-    Transform pistol;
+    Transform pistol, hand;
     GameObject flash;
     int shots;
-    float kick;
+    float kick, lastStep;
     Vector3 previous;
     string playing;
 
@@ -51,10 +51,16 @@ public sealed class BotView : MonoBehaviour
 
         bot.motion = model.gameObject.AddComponent<Animation>();
         foreach (var clip in Resources.LoadAll<AnimationClip>("Operators"))
-            bot.motion.AddClip(clip,clip.name);
+        {
+            bool scoutClip = clip.name.StartsWith("Scout", System.StringComparison.Ordinal);
+            if (scoutClip == scout)
+                bot.motion.AddClip(clip, scout ? clip.name.Substring(5) : clip.name);
+        }
         bot.motion.playAutomatically = false;
-        bot.motion.cullingType = AnimationCullingType.BasedOnRenderers;
-        // Both strafe clips share the same aiming upper body in model space.
+        // The pistol is a separate renderer. With render-based animation
+        // culling its attachment can still read the T-pose on camera entry.
+        bot.motion.cullingType = AnimationCullingType.AlwaysAnimate;
+        bot.hand = bones[40]; // RightHand in the shared soldier skeleton.
         bot.pistol = Actors.Sidearm(model);
         bot.flash = bot.pistol.GetChild(0).gameObject;
         bot.UpdateWeapon();
@@ -63,17 +69,25 @@ public sealed class BotView : MonoBehaviour
 
     void OnDisable() { playing = null; kick = 0; }
 
-    public void Display(Pilot p, Vector3 observer, bool hard = false)
+    public void Display(Pilot p, Vector3 observer, Quaternion arenaToWorld, bool patrol)
     {
         Vector3 delta = Vector3.ProjectOnPlane(observer-transform.position,Vector3.up);
-        if (delta.sqrMagnitude > .001f) transform.rotation = Quaternion.LookRotation(delta);
-        if (!isActiveAndEnabled) { previous = p.pos; shots = p.shots; return; }
-        var side = p.Facing * Vector3.right;
-        float step = Vector3.Dot(p.pos - previous,side);
-        // Remote snapshots arrive at a lower frequency than rendering.
-        if (playing == null || step != 0 || hard)
+        Vector3 travel = Vector3.ProjectOnPlane(arenaToWorld * (p.pos - previous),Vector3.up);
+        bool walking = patrol && travel.sqrMagnitude > .000001f && travel.sqrMagnitude < .1f;
+        if (delta.sqrMagnitude > .001f)
         {
-            string clip = Mathf.Abs(step)<.001f ? "Aim" : step>0 ? "Right" : "Left";
+            var facing = Quaternion.LookRotation(walking ? travel : delta);
+            transform.rotation = patrol && playing != null ?
+                Quaternion.RotateTowards(transform.rotation, facing, 480 * Time.deltaTime) : facing;
+        }
+        if (!isActiveAndEnabled) { previous = p.pos; shots = p.shots; return; }
+        float step = Vector3.Dot(travel, transform.right);
+        // Hold across network snapshots, then return to aim at rest.
+        bool moving = walking || !patrol && Mathf.Abs(step) > .0001f;
+        if (moving) lastStep = Time.unscaledTime;
+        if (playing == null || moving || Time.unscaledTime - lastStep > .12f)
+        {
+            string clip = !moving ? "Aim" : walking ? "Forward" : step>0 ? "Right" : "Left";
             if (clip != playing)
             {
                 if (playing == null) motion.Play(clip);
@@ -84,12 +98,16 @@ public sealed class BotView : MonoBehaviour
         previous = p.pos;
         kick = p.shots > shots ? 1 : Mathf.Max(0,kick-Time.deltaTime*6);
         shots = p.shots;
-        UpdateWeapon();
     }
+
+    void LateUpdate() => UpdateWeapon();
 
     void UpdateWeapon()
     {
-        pistol.localPosition = new Vector3(.145f,1.585f,.285f-.025f*kick);
+        // All clips keep the aiming wrist on the same X/Z axis. Follow its
+        // vertical movement, including before the first animation sample.
+        float y = hand.localPosition.y;
+        pistol.localPosition = new Vector3(.145f, y > 1.45f ? y-.025f : 1.585f, .285f-.025f*kick);
         pistol.localRotation = Quaternion.Euler(-2-8*kick,-4,0);
         flash.SetActive(kick>.7f);
     }

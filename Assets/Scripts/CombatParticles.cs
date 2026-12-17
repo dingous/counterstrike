@@ -86,7 +86,7 @@ public sealed partial class Arena
                     }
                 }
                 var contact = actor.position + offset - delta.normalized * .19f;
-                if (game.cover == null || view.Room.Clear(contact))
+                if (game.cover?.UsesDepth != true || view.Room.Clear(contact))
                     sparks.Hit(contact, player.hp == 0);
             }
         }

@@ -82,7 +82,7 @@ public sealed partial class Arena
             pendingPoint = point;
             return;
         }
-        if (game?.cover != null && !view.Room.Clear(point)) return;
+        if (game?.cover?.UsesDepth == true && !view.Room.Clear(point)) return;
         for (int i = 0; i < pickupCount; i++)
         {
             Vector3 gap = point - pickups[i].model.position;
@@ -115,7 +115,7 @@ public sealed partial class Arena
         var point = item.plane.transform.TransformPoint(item.local);
         item.model.position = point;
         return (point - view.Cam.transform.position).sqrMagnitude <= PickupReach * PickupReach &&
-            (game?.cover == null || view.Room.Clear(point));
+            (game?.cover?.UsesDepth != true || view.Room.Clear(point));
     }
 #endif
 

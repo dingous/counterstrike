@@ -72,10 +72,11 @@ internal static class ImportCheck
             Debug.Log($"Bot {body.name}: {body.vertexCount} vertices, {body.bindposes.Length} bones.");
         if (bodies.Length != 2 || !bodies.Any(m => m.name == "Scout") ||
             bodies.Any(m => m.bindposes.Length == 0 || m.vertexCount < 1000) ||
-            !new[]{"Aim","Left","Right"}.All(n => movement.Any(c => c.name == n && c.legacy && c.length > 0)) ||
+            !new[]{"Aim","Left","Right","ScoutAim","ScoutLeft","ScoutRight","Forward","ScoutForward"}.All(n => movement.Any(c => c.name == n && c.legacy && c.length > 0)) ||
             !shader || ShaderUtil.ShaderHasError(shader))
             throw new InvalidOperationException("Falha ao importar soldados ou movimentos.");
         Debug.Log("Bot import OK: " + string.Join(", ",movement.Select(c=>c.name)));
+        BotRoomCheck.Validate();
         var music = Resources.Load<AudioClip>("Defeat");
         var impact = Resources.Load<Shader>("Impact");
         var sparks = Resources.Load<Shader>("CombatSparks");

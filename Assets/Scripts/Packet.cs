@@ -54,7 +54,10 @@ public sealed class Packet
         {
             Put(p.id); Put(p.station); Put(p.hp); Put(p.ammo); Put(p.score); Put(p.hits); Put(p.shots);
             Put(p.taken); Put(p.attacker); Put(p.loss); Put(p.victim); Put(p.dealt); Put(p.remaining);
-            Put(p.life); Put(p.reload); Put(p.respawn); Put(p.pos); Put(p.trigger);
+            Put(p.life); Put(p.reload); Put(p.respawn); Put(p.pos);
+            // Host trigger counts are nonnegative. Reserve the sign bit for
+            // the private duel flag without changing the AFS2 frame length.
+            Put(p.id == 0 && m.duel ? p.trigger | int.MinValue : p.trigger);
         }
         return cursor;
     }
@@ -73,18 +76,20 @@ public sealed class Packet
         while (m.players.Count < count) m.players.Add(new Pilot());
         if (m.players.Count > count) m.players.RemoveRange(count,m.players.Count-count);
         int stations = 0;
+        m.duel = false;
         for (int i=0; i<count; i++)
         {
             var p = m.players[i];
             p.id=Get(); p.station=Get(); p.hp=Get(); p.ammo=Get(); p.score=Get(); p.hits=Get(); p.shots=Get();
             p.taken=Get(); p.attacker=Get(); p.loss=Get(); p.victim=Get(); p.dealt=Get(); p.remaining=Get();
             p.life=Get(); p.reload=Float(); p.respawn=Float(); p.pos=Vector(); p.trigger=Get();
+            if (p.id == 0 && p.trigger < 0) { m.duel = true; p.trigger &= int.MaxValue; }
             if (p.station<0 || p.station>7 || (stations & (1<<p.station))!=0 ||
                 p.hp<0 || p.hp>100 || p.ammo<0 || p.ammo>17 || !(p.pos.sqrMagnitude<25) ||
                 !(Mathf.Abs(p.reload)<2) || !(Mathf.Abs(p.respawn)<3)) return false;
             for (int j=0; j<i; j++) if (m.players[j].id == p.id) return false;
             stations |= 1<<p.station;
         }
-        return m.Find(m.you)!=null && (!m.Over || m.Find(m.winner)!=null);
+        return (!m.duel || count <= 2) && m.Find(m.you)!=null && (!m.Over || m.Find(m.winner)!=null);
     }
 }

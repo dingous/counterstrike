@@ -38,7 +38,7 @@ public sealed partial class Arena
         if (exploring) { DrawLoot(layout); return; }
         if (game == null && online == null)
         {
-            Menu.Draw(view.Ready, view.Status, error, Begin, view.Room, Time.unscaledTime - scanStarted, discovery, Dual);
+            Menu.Draw(view.Ready, view.Status, error, Begin, view.Room, Time.unscaledTime - scanStarted, discovery, Dual, FloorOnly);
             return;
         }
         float left = layout.Safe.xMin, right = layout.Safe.xMax;
@@ -95,7 +95,8 @@ public sealed partial class Arena
             Panel(message,Dark);
             Caption(message,WaitingOnline ? "Reconectando à sala…" :
                 me == null ? "Conectando a " + address :
-                !view.Ready ? view.Status : OutsideRoom ? "PAUSA  •  Volte à posição inicial." :
+                !view.Ready ? view.Status : NeedsFloor ? "Mostre o chão até o AR reconhecer o piso." :
+                OutOfHeight ? "Mantenha a câmera entre 1,22 e 2,06 m do chão." :
                 "PAUSA  •  Estabilize a câmera para recuperar a profundidade.",20,Color.white);
             return;
         }

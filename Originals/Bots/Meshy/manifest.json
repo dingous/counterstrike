@@ -1,0 +1,25 @@
+{
+  "source": "Meshy workspace / Capivara Jogador - Idle / predefined motions",
+  "downloaded": "2026-10-27",
+  "skeleton": "MeshyRig",
+  "fps": 30,
+  "skin": false,
+  "files": [
+    {
+      "motion": "Casual_Walk",
+      "file": "Casual_Walk.fbx",
+      "bytes": 220764,
+      "sha256": "4a3d4ec3d560e64caed52a5ff4ce0794a08896882153db7571cc6885ee6c9d0c",
+      "archive": "Meshy_AI_Capivara_Jogador_Id_biped (78).zip",
+      "archiveSha256": "45919d50eee966134b8b7c658c9476d10e9c194a16efe4222af984171a38e66e"
+    },
+    {
+      "motion": "Quick_Walk",
+      "file": "Quick_Walk.fbx",
+      "bytes": 200684,
+      "sha256": "c5e15cfa598fbc23a61fe58ea9a341935a1ae29f6dd9493802b30e439c942bc9",
+      "archive": "Meshy_AI_Capivara_Jogador_Id_biped (79).zip",
+      "archiveSha256": "dffb42b1234e6522bf3ebd8e0c1284326a389b005e87269cabf2bc90a8304c9c"
+    }
+  ]
+}

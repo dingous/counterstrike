@@ -14,7 +14,10 @@ public static class Menu
     static string selectedIp;
     static string pressedIp;
     static bool lanTab;
-    public static bool SearchingLan => lanTab && !credits && !privacy;
+    enum Page { Home, Training, Duel, Free, Mixed }
+    static Page page;
+    static bool hideOldError;
+    public static bool SearchingLan => lanTab && (page == Page.Duel || page == Page.Free || page == Page.Mixed);
     static Texture2D logo;
     static bool credits;
     static bool privacy;
@@ -41,10 +44,20 @@ public static class Menu
     static Rect Box(float x, float y, float w, float h) =>
         new Rect(left + x * scale, top + y * scale, w * scale, h * scale);
 
-    // Multiplayer always has 646 design units of width. Stretch its touch targets
-    // in portrait, where it occupies a row of its own above the training card.
+    // Dedicated room controls below the mode title or to its right.
     static Rect Net(float x, float y, float w, float h) =>
-        portrait ? Box(24 + x, 170 + y * 1.35f, w, h * 1.35f) : Box(450 + x, 116 + y, w, h);
+        portrait ? Box(24 + x, 402 + y * 1.44f, w, h * 1.44f) : Box(450 + x, 116 + y, w, h);
+
+    static void Navigate(Page destination)
+    {
+        GUI.FocusControl(null);
+        page = destination;
+        hideOldError = true;
+        selectedIp = pressedIp = null;
+    }
+
+    static bool Matches(Lan.Room room) => room.Duel ? page == Page.Duel :
+        room.Hybrid ? page == Page.Mixed : page == Page.Free;
 
     static void Fill(Rect rect, Color color, float radius = 0)
     {
@@ -112,10 +125,14 @@ public static class Menu
     {
         var rooms = discovery?.Rooms;
         // Keep control ordering stable while someone types a manual address.
-        int count = rooms?.Count ?? 0;
-        int index = 0;
-        for (int i = 0; i < count; i++)
-            if (rooms[i].Ip == selectedIp) { index = i; break; }
+        int count = 0, index = 0;
+        if (rooms != null)
+            for (int i = 0; i < rooms.Count; i++)
+            {
+                if (!Matches(rooms[i])) continue;
+                if (rooms[i].Ip == selectedIp) index = count;
+                count++;
+            }
         if (Button(Net(24, 82, 64, 64), "<", count > 1, Soft))
             index = (index + count - 1) % count;
         if (Button(Net(558, 82, 64, 64), ">", count > 1, Soft))
@@ -124,7 +141,10 @@ public static class Menu
 #if UNITY_EDITOR
         if (checking) { CheckLeaf(join); return null; }
 #endif
-        var room = count == 0 ? null : rooms[index];
+        Lan.Room room = null;
+        if (count > 0)
+            for (int i = 0, match = 0; i < rooms.Count; i++)
+                if (Matches(rooms[i]) && match++ == index) { room = rooms[i]; break; }
         selectedIp = room?.Ip;
         if (Event.current.type == EventType.MouseDown && join.Contains(Event.current.mousePosition))
             pressedIp = selectedIp;
@@ -138,10 +158,10 @@ public static class Menu
             Text(Net(98, 114, 450, 28), "Você também pode entrar pelo IP", 17, Soft, false, TextAnchor.MiddleCenter);
             return null;
         }
-        string kind = room.Hybrid ? "HÍBRIDO" : "PVP";
+        string kind = room.Duel ? "1x1" : room.Hybrid ? "HÍBRIDO" : "PVP";
         var color = ready ? Ink : Soft;
-        Text(Net(98, 85, 450, 29), $"ENTRAR   •   {kind}   •   {room.Players}/8", 21, color, true, TextAnchor.MiddleCenter);
-        Text(Net(98, 114, 450, 28), $"Sala {index + 1} de {rooms.Count}    /    {room.Ip}", 17, color, false, TextAnchor.MiddleCenter);
+        Text(Net(98, 85, 450, 29), $"ENTRAR   •   {kind}   •   {room.Players}/{(room.Duel ? 2 : 8)}", 21, color, true, TextAnchor.MiddleCenter);
+        Text(Net(98, 114, 450, 28), $"Sala {index + 1} de {count}    /    {room.Ip}", 17, color, false, TextAnchor.MiddleCenter);
         return hit && pressedIp == selectedIp ? selectedIp : null;
     }
 
@@ -172,7 +192,7 @@ public static class Menu
     }
 
     public static void Draw(bool ready, string status, string error, Action<int, string> start,
-        RoomDepth room, float scanTime, Lan.Discovery discovery, bool dual)
+        RoomDepth room, float scanTime, Lan.Discovery discovery, bool dual, bool floorOnly)
     {
         var safe = Screen.safeArea;
         safe.y = Screen.height - safe.yMax;
@@ -187,7 +207,15 @@ public static class Menu
         };
         Fill(new Rect(0, 0, Screen.width, Screen.height), new Color32(5, 14, 24, room.Running ? (byte)50 : (byte)205));
         logo ??= Resources.Load<Texture2D>("FirstShootAR");
-        DrawContent(ready, status, error, start, room.Running, room.Fresh, room.Reading, scanTime, discovery, dual);
+        if (!room.Running && Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape)
+        {
+            if (privacy || credits) privacy = credits = false;
+            else if (page != Page.Home) Navigate(Page.Home);
+            Event.current.Use();
+        }
+        DrawContent(ready, ready && !room.Running ? "CÂMERA AR PRONTA" : status,
+            hideOldError ? null : error, start, room.Running, room.Fresh || floorOnly,
+            floorOnly ? "SÓ PISO" : room.Reading, scanTime, discovery, dual, room.FloorReady, floorOnly);
     }
 
     static void Title(Rect title)
@@ -203,7 +231,8 @@ public static class Menu
     }
 
     static void DrawContent(bool ready, string status, string error, Action<int, string> start,
-        bool hard, bool mapped, string reading, float scanTime, Lan.Discovery discovery, bool dual)
+        bool hard, bool mapped, string reading, float scanTime, Lan.Discovery discovery, bool dual,
+        bool floorReady = true, bool floorOnly = false)
     {
         if (hard) Fill(portrait ? Box(16,4,662,388) : Box(16,6,1088,244),Card,16);
         Title(portrait ? Box(122, 8, 450, 90) : Box(24, 13, 450, 90));
@@ -212,7 +241,8 @@ public static class Menu
 
         if (hard)
         {
-            Color signal = mapped ? Ice : Coral;
+            bool canMap = ready && mapped && floorReady;
+            Color signal = canMap ? Ice : Coral;
 #if UNITY_EDITOR
             if (checking) CheckLeaf(reticle);
 #endif
@@ -221,17 +251,21 @@ public static class Menu
             var distance = portrait ? Box(237,632,220,64) : Box(466,342,188,54);
             Fill(distance,Card,14);
             Text(distance,mapped ? reading : "BUSCANDO",21,signal,true,TextAnchor.MiddleCenter);
-            Text(portrait ? Box(38,174,618,56) : Box(34,110,1030,55),"AR HARD   /   MAPEAR COBERTURAS",31,Ice,true);
+            Text(portrait ? Box(38,174,618,56) : Box(34,110,1030,55),
+                floorOnly ? "TREINO   /   MAPEAR PISO" : "MAPEAMENTO AUTOMÁTICO",31,Ice,true);
             Text(portrait ? Box(38,236,618,144) : Box(34,171,1030,66),
-                "Sem caminhar, mova o celular devagar para os lados. Mostre o piso e a borda de um móvel. Depois nivele a câmera para uma área livre.",22,Color.white);
+                "Mostre o chão e o espaço à frente. A partida começa sozinha. Para ampliar o mapa, mostre as passagens. Pare de mirar ao caminhar.",22,Color.white);
             Fill(portrait ? Box(24,906,646,250) : Box(24,442,1072,136),Card,20);
-            Text(portrait ? Box(48,926,598,94) : Box(45,451,1030,49),!ready ? status : !mapped ?
+            Text(portrait ? Box(48,926,598,94) : Box(45,451,1030,49),!ready ? status :
+                !floorReady ? "Incline o celular para baixo e mostre uma área ampla do chão." : !mapped ?
                 (scanTime > 10 ? "Sem profundidade. Confira a luz e a compatibilidade com ARCore Depth." :
                 "Lendo distâncias… mova o celular devagar.") :
-                error ?? "Profundidade ativa. Enquadre um obstáculo com espaço livre ao lado.",21,
-                mapped && error == null ? Ice : Coral,true,TextAnchor.MiddleCenter);
+                error ?? (floorOnly ? "Sem profundidade. Treino só com piso, sem cobertura real." :
+                "Chão detectado. Mostre um pouco mais de espaço livre à frente."),21,
+                canMap && error == null ? Ice : Coral,true,TextAnchor.MiddleCenter);
             if (Button(portrait ? Box(48,1040,184,90) : Box(44,505,320,60),"VOLTAR",true,Soft)) start(6,null);
-            if (Button(portrait ? Box(246,1040,400,90) : Box(380,505,696,60),"MAPEAR E JOGAR",ready && mapped,Ice)) start(5,null);
+            Text(portrait ? Box(246,1040,400,90) : Box(380,505,696,60),
+                floorOnly ? "TREINO SEM COBERTURA" : "BUSCANDO ESPAÇO…",22,signal,true,TextAnchor.MiddleCenter);
             return;
         }
         if (privacy || credits)
@@ -244,8 +278,8 @@ public static class Menu
                 "O anfitrião controla a partida e confirma os acertos. No modo online, o Dingous retransmite movimentos, disparos e placar por conexões criptografadas (WSS).\n\n" +
                 "No Wi-Fi local, a busca mostra o IP das salas disponíveis. Os aparelhos trocam dados da partida sem criptografia. Use uma rede de confiança." :
                 "Military Soldier — BAMEN   /   Military Tactical Suit — DanlyVostok\n" +
-                "100STYLE — Ian Mason, Sebastian Starke e Taku Komura\n" +
-                "CC BY 4.0   •   Modelos adaptados e movimentos transferidos para um esqueleto comum.\n\n" +
+                "Passos — Meshy • Quick Walk e Casual Walk\n" +
+                "Modelos CC BY 4.0 adaptados a um esqueleto comum.\n\n" +
                 "Universal Animation Library — Quaternius (CC0)\nGlock-17 — rg.royalgaming1 via Meshy (CC0)",21,Soft);
             if (Button(portrait ? Box(48,936,368,86) : Box(54,452,310,74),privacy ? "POLÍTICA DO GOOGLE" : "FONTES",true,Ice))
                 Application.OpenURL(privacy ? "https://policies.google.com/privacy?hl=pt-BR" :
@@ -259,53 +293,112 @@ public static class Menu
         }
 
         int choice = -1;
-        Fill(portrait ? Box(24,642,646,322) : Box(24,116,410,338),Card,20);
-        Text(portrait ? Box(48,648,250,40) : Box(50,134,350,46),"ARSENAL AR",18,Ice,true);
-        if (Button(portrait ? Box(48,692,598,78) : Box(48,188,362,64),
-            dual ? "GLOCK DUPLA  •  EQUIPADA" : "EXPLORAR E PEGAR ARMAS",ready,Soft)) choice = 11;
-        Text(portrait ? Box(310,648,336,40) : Box(50,258,360,38),"TREINO   /   3 BOTS",18,Ice,true,
-            portrait ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
-        if (Button(portrait ? Box(48,782,598,78) : Box(48,302,362,58),"JOGAR CONTRA BOTS",ready,Ice)) choice = 0;
-        if (Button(portrait ? Box(48,872,598,78) : Box(48,374,362,62),"AR HARD  •  COBERTURA",ready,Coral)) choice = 4;
-
-        Fill(Net(0,0,646,338), Card, 20);
-        Text(Net(26,16,184,54), "MULTIPLAYER", 18, Coral, true);
-        Tab(Net(212,16,197,54), "ONLINE", false);
-        Tab(Net(417,16,205,54), "WI-FI LOCAL", true);
         string target = null;
-        if (lanTab)
+        string guidance = "Escolha um modo. Jogue em uma área livre e mire apenas em alvos virtuais.";
+        if (page == Page.Home)
         {
-            target = BrowseRooms(discovery, ready);
-            if (target != null) choice = 2;
+            Text(portrait ? Box(26,174,642,54) : Box(28,108,1064,40),
+                "ESCOLHA O MODO", 23, Color.white, true);
+            ModeTile(0, Page.Training, "01", "TREINO AR", "Você contra até 3 bots", Ice);
+            ModeTile(1, Page.Duel, "02", "DUELO 1x1", "Você e um amigo, sem bots", Coral);
+            ModeTile(2, Page.Free, "03", "PVP LIVRE", "Até 8 jogadores • partida rápida ou sala", Ice);
+            ModeTile(3, Page.Mixed, "04", "HÍBRIDO", "Até 6 jogadores e 2 bots", Coral);
+            if (Button(portrait ? Box(24,912,646,80) : Box(24,427,454,76),
+                dual ? "EXPLORAR   •   GLOCK DUPLA EQUIPADA" : "EXPLORAR E PEGAR ARMAS",ready,Soft)) choice = 11;
+            if (Button(portrait ? Box(24,1006,407,76) : Box(494,427,365,76),
+                "CÂMERA E PRIVACIDADE",true,Soft)) privacy = true;
+            if (Button(portrait ? Box(447,1006,223,76) : Box(875,427,221,76),
+                "CRÉDITOS",true,Soft)) credits = true;
         }
-        else if (Button(Net(24,82,598,64), "PARTIDA RÁPIDA   •   PVP", ready, Ice)) choice = 10;
-
-        Text(Net(26,148,230,37), "CRIAR SALA", 18, Color.white, true);
-        Text(Net(258,148,362,37), "Até 8 participantes", 18, Soft, false, TextAnchor.MiddleRight);
-        if (Button(Net(24,186,292,58), "Só jogadores", ready, Coral)) choice = lanTab ? 1 : 7;
-        if (Button(Net(328,186,294,58), "Jogadores + bots", ready, Coral)) choice = lanTab ? 3 : 8;
-        EntryField();
-        bool filled = lanTab ? !string.IsNullOrWhiteSpace(ip) : code.Length == 6;
-        if (Button(Net(402,258,220,62), "ENTRAR", ready && filled, Soft))
+        else
         {
-            choice = lanTab ? 2 : 9;
-            target = lanTab ? ip.Trim() : code;
+            bool training = page == Page.Training, duel = page == Page.Duel, mixed = page == Page.Mixed;
+            string name = training ? "TREINO AR" : duel ? "DUELO 1x1" : mixed ? "HÍBRIDO" : "PVP LIVRE";
+            string summary = training ? "Sozinho contra até 3 bots. O mapa é criado conforme você mostra o ambiente." :
+                duel ? "Só dois jogadores. Um cria a sala e o outro entra para o duelo." :
+                mixed ? "Até seis jogadores e dois bots. Mostre o chão para posicionar os bots." :
+                "Até oito jogadores, sem bots. Vença ao conseguir cinco eliminações.";
+            var tint = duel || mixed ? Coral : Ice;
+            Fill(portrait ? Box(24,174,646,210) : Box(24,116,410,338),Card,20);
+            Text(portrait ? Box(48,185,598,70) : Box(50,144,358,65),name,35,tint,true);
+            Text(portrait ? Box(48,262,598,100) : Box(50,222,358,190),summary,24,Color.white);
+            Fill(Net(0,0,646,338),Card,20);
+            if (training)
+            {
+                if (Button(Net(24,20,598,68),"TREINO AUTOMÁTICO",ready,Ice)) choice = 0;
+                Text(Net(34,92,578,70),"Com profundidade quando disponível. Também funciona só com o piso.",21,Soft);
+                if (Button(Net(24,176,598,68),"AR HARD",ready,Coral)) choice = 4;
+                Text(Net(34,248,578,72),"Coberturas reais e patrulha entre cômodos. Requer ARCore Depth.",21,Soft);
+                guidance = "Aponte para o chão e depois para a frente. A partida começa automaticamente.";
+            }
+            else
+            {
+                Tab(Net(24,14,292,56), "ONLINE", false);
+                Tab(Net(328,14,294,56), "WI-FI LOCAL", true);
+                if (lanTab)
+                {
+                    target = BrowseRooms(discovery,ready);
+                    if (target != null) choice = 2;
+                    guidance = "Conectem os celulares à mesma rede Wi-Fi. Toque na sala encontrada ou digite o IP.";
+                }
+                else
+                {
+                    if (page == Page.Free)
+                    {
+                        if (Button(Net(24,82,598,64), "PARTIDA RÁPIDA", ready, Ice)) choice = 10;
+                    }
+                    else
+                        Text(Net(24,82,598,64), "Crie a sala e compartilhe o código de seis dígitos.",21,
+                            Soft,false,TextAnchor.MiddleCenter);
+                    guidance = "Para entrar em uma sala existente, digite o código recebido do anfitrião.";
+                }
+                if (Button(Net(24,158,598,62),duel ? "CRIAR DUELO" : mixed ? "CRIAR SALA HÍBRIDA" : "CRIAR SALA PVP",
+                    ready,Coral))
+                    choice = lanTab ? (duel ? 12 : mixed ? 3 : 1) : (duel ? 13 : mixed ? 8 : 7);
+                Text(Net(26,224,590,30),lanTab ? "ENTRAR PELO IP" : "ENTRAR COM CÓDIGO",17,Color.white,true);
+                EntryField();
+                bool filled = lanTab ? !string.IsNullOrWhiteSpace(ip) : code.Length == 6;
+                if (Button(Net(402,258,220,62), "ENTRAR", ready && filled, Soft))
+                {
+                    choice = lanTab ? 2 : 9;
+                    target = lanTab ? ip.Trim() : code;
+                }
+            }
+            if (Button(portrait ? Box(24,914,646,86) : Box(24,465,410,50), "VOLTAR AOS MODOS",true,Soft))
+                Navigate(Page.Home);
+            Text(portrait ? Box(24,1016,646,60) : Box(450,465,646,50),
+                "Usa Google Play Services para RA (ARCore)",18,Soft,false,TextAnchor.MiddleCenter);
         }
-
-        Text(portrait ? Box(24,1056,646,40) : Box(24,460,526,52), "Usa Google Play Services para RA (ARCore)", 20, Color.white, true, TextAnchor.MiddleCenter);
-        if (Button(portrait ? Box(24,976,414,76) : Box(568,460,316,52),"CÂMERA E PRIVACIDADE",true,Ice)) privacy = true;
-        if (Button(portrait ? Box(450,976,220,76) : Box(902,460,194,52),"CRÉDITOS",true,Soft)) credits = true;
-        Fill(portrait ? Box(24,1100,646,74) : Box(24,519,1072,65), Ink, 13);
+        Fill(portrait ? Box(24,1100,646,74) : Box(24,523,1072,66), Ink, 13);
         bool failed = !string.IsNullOrEmpty(error);
-        Text(portrait ? Box(38,1102,618,70) : Box(40,519,1040,65), failed ? error :
-            "Em área livre, mostre o chão devagar. Depois mire à frente na altura dos olhos e fique parado.",
+        Text(portrait ? Box(38,1102,618,70) : Box(40,525,1040,62), failed ? error : guidance,
             21, failed ? Coral : Ice, false, TextAnchor.MiddleCenter);
-
         if (choice >= 0)
         {
             GUI.FocusControl(null);
+            hideOldError = false;
             start(choice, target);
         }
+    }
+
+    static void ModeTile(int index, Page destination, string number, string name, string description, Color tint)
+    {
+        float x = portrait ? 24 : 24 + (index % 2) * 544;
+        float y = portrait ? 242 + index * 167 : 156 + (index / 2) * 135;
+        float width = portrait ? 646 : 528, height = portrait ? 150 : 120;
+        var bounds = Box(x,y,width,height);
+#if UNITY_EDITOR
+        if (checking) { CheckLeaf(bounds); return; }
+#endif
+        bool hover = bounds.Contains(Event.current.mousePosition);
+        bool pressed = hover && GUIUtility.hotControl != 0;
+        Fill(bounds, pressed ? Slate : hover ? Color.Lerp(Card,Slate,.45f) : Card,18);
+        Fill(Box(x+18,y+height*.5f-29,58,58),tint,14);
+        Text(Box(x+18,y+height*.5f-29,58,58),number,22,Ink,true,TextAnchor.MiddleCenter);
+        Text(Box(x+94,y+height*.10f,width-156,height*.42f),name,30,Color.white,true);
+        Text(Box(x+94,y+height*.52f,width-156,height*.38f),description,19,Soft);
+        Text(Box(x+width-53,y+10,42,height-20),">",31,tint,true,TextAnchor.MiddleCenter);
+        if (GUI.Button(bounds,GUIContent.none,GUIStyle.none)) Navigate(destination);
     }
 
 #if UNITY_EDITOR
@@ -332,6 +425,7 @@ public static class Menu
 
     public static void ValidateLayouts()
     {
+        var oldPage = page;
         bool oldLan = lanTab, oldPrivacy = privacy, oldCredits = credits;
         checking = true;
         try
@@ -339,14 +433,15 @@ public static class Menu
             foreach (var size in new[] { new Vector2(1080,2400), new Vector2(720,1280),
                 new Vector2(1536,2048), new Vector2(1080,1080) })
             for (int turn = 0; turn < 2; turn++)
-            for (int page = 0; page < 5; page++)
+            for (int scenario = 0; scenario < 11; scenario++)
             {
                 var screen = turn == 0 ? size : new Vector2(size.y,size.x);
                 bounds = new Rect(26,72,screen.x-36,screen.y-98);
-                lanTab = page == 1;
-                privacy = page == 2;
-                credits = page == 3;
-                bool hard = page == 4;
+                page = scenario < 2 ? (Page)scenario : scenario < 8 ? (Page)(2 + (scenario-2)/2) : Page.Home;
+                lanTab = scenario >= 2 && scenario < 8 && scenario % 2 != 0;
+                privacy = scenario == 8;
+                credits = scenario == 9;
+                bool hard = scenario == 10;
                 leaves.Clear();
                 Layout(bounds, screen * .5f, hard);
                 DrawContent(true, "", null, null, hard, true, "1,5 m", 0, null, false);
@@ -358,6 +453,7 @@ public static class Menu
         {
             checking = false;
             leaves.Clear();
+            page = oldPage;
             lanTab = oldLan;
             privacy = oldPrivacy;
             credits = oldCredits;

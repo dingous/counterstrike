@@ -34,13 +34,14 @@ public sealed class Lan : IDisposable
     {
         var b = input.bytes;
         if (b[0] != 'F' || b[1] != 'S' || b[2] != 'L' || b[3] != 2 ||
-            b[4] != 0 || b[5] != 0 || game.Over || game.players.Count >= 8 ||
+            b[4] != 0 || b[5] != 0 || game.Over || game.players.Count >= (game.duel ? 2 : 8) ||
             peers.Count >= MaxClients || !LocalAddress(browser.Address)) return;
         long now = clock.ElapsedMilliseconds;
         if (now >= replyWindow) { replyWindow = now + 1000; replies = 0; }
         if (replies >= 16) return;
         replies++;
         b[4] = (byte)game.players.Count;
+        if (game.duel) b[5] = 2;
         foreach (var player in game.players)
             if (player.id < 0) { b[5] = 1; break; }
         // Same-size reply echoes the session nonce. Never send player data.
@@ -53,6 +54,7 @@ public sealed class Lan : IDisposable
         public string Ip { get; internal set; }
         public int Players { get; internal set; }
         public bool Hybrid { get; internal set; }
+        public bool Duel { get; internal set; }
         internal long seen;
     }
 
@@ -117,7 +119,7 @@ public sealed class Lan : IDisposable
 
         void ReadRoom(IPEndPoint from, long now)
         {
-            if (from.Port != Port || buffer[4] < 1 || buffer[4] >= 8 || buffer[5] > 1) return;
+            if (from.Port != Port || buffer[4] < 1 || buffer[4] >= 8 || buffer[5] > 2) return;
             for (int i = 0; i < BeaconSize; i++)
                 if (i != 4 && i != 5 && buffer[i] != probe[i]) return;
             if (!LocalAddress(from.Address)) return;
@@ -133,6 +135,7 @@ public sealed class Lan : IDisposable
             }
             room.Players = buffer[4];
             room.Hybrid = buffer[5] == 1;
+            room.Duel = buffer[5] == 2;
             room.seen = now;
         }
 
@@ -197,7 +200,7 @@ public sealed class Lan : IDisposable
         foreach (int id in expired) peers.Remove(id);
     }
 
-    int Identify(IPEndPoint address)
+    int Identify(IPEndPoint address, bool duel)
     {
         long now = clock.ElapsedMilliseconds;
         foreach (var pair in peers)
@@ -206,7 +209,7 @@ public sealed class Lan : IDisposable
             pair.Value.lastSeen = now;
             return pair.Key;
         }
-        if (peers.Count >= MaxClients) return -1;
+        if (peers.Count >= (duel ? 1 : MaxClients)) return -1;
         int id = nextId++;
         peers.Add(id, new Peer
         {
@@ -244,7 +247,7 @@ public sealed class Lan : IDisposable
                     continue;
                 }
                 if (!input.Read(count, command)) continue;
-                int id = Identify((IPEndPoint)sender);
+                int id = Identify((IPEndPoint)sender, game.duel);
                 if (id >= 0) game.Apply(id, command);
             }
             else if (input.Read(count, spare, game.tick))

@@ -2,8 +2,8 @@ using System.IO;
 using UnityEditor.AssetImporters;
 using UnityEngine;
 
-// Tools/pack_bots.py exports two meshes and three shared sets of bone poses.
-[ScriptedImporter(1, "squad")]
+// Each uniform has a different sole thickness and its own floor correction.
+[ScriptedImporter(3, "squad")]
 public sealed class SquadImporter : ScriptedImporter
 {
     static Vector3 V(BinaryReader r) => new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
@@ -42,7 +42,7 @@ public sealed class SquadImporter : ScriptedImporter
             if (name=="Guard") context.SetMainObject(mesh);
         }
 
-        foreach (string name in new[]{"Aim","Left","Right"})
+        foreach (string name in new[]{"Aim","Left","Right","ScoutAim","ScoutLeft","ScoutRight","Forward","ScoutForward"})
         {
             int frames = r.ReadInt32();
             var clip = new AnimationClip {name=name, legacy=true, wrapMode=WrapMode.Loop, frameRate=24};

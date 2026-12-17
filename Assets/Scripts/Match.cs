@@ -35,6 +35,7 @@ public class Match
     public int tick, you, winner = int.MinValue;
     public List<Pilot> players = new List<Pilot>();
     public bool Over => winner != int.MinValue;
+    public bool duel;
     [NonSerialized] public bool dirty;
     [NonSerialized] public HardCover cover;
     // Ring of recently transmitted positions. Never let a hit cross a respawn.
@@ -62,6 +63,7 @@ public class Match
     static readonly int[] order = {0,4,3,5,2,6,1,7};
     public Pilot Join(int id)
     {
+        if (duel && (id < 0 || players.Count >= 2)) return null;
         foreach (var slot in order)
         {
             if (players.Exists(p => p.station == slot)) continue;
@@ -88,7 +90,7 @@ public class Match
         if (p.reload > 0) return;
         if (load && p.ammo < 17) { p.reload = 1.4f; dirty = true; }
         else if (fire && cmd.shotLife == p.life && p.cooldown <= 0 && p.ammo > 0 &&
-            cmd.shotLean.sqrMagnitude <= .177f && Mathf.Abs(cmd.aim.sqrMagnitude - 1) < .01f)
+            cmd.shotLean.sqrMagnitude <= (cover != null && id == 0 ? 1024f : .177f) && Mathf.Abs(cmd.aim.sqrMagnitude - 1) < .01f)
         {
             dirty = true;
             p.shots++;
@@ -100,7 +102,7 @@ public class Match
             float nearest = 10;
             foreach (var other in players)
             {
-                if (other == p || other.hp <= 0) continue;
+                if (other == p || other.hp <= 0 || cover != null && !cover.Supported(other)) continue;
                 var position = other.pos;
                 if (id > 0 && cmd.shotTick > 0)
                 {
@@ -188,6 +190,7 @@ public class Match
                 if (p.respawn <= 0)
                 {
                     p.hp = 100;
+                    if (p.id < 0) cover?.Place(p);
                     p.life++;
                     dirty = true;
                     p.ammo = 17;

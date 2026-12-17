@@ -45,12 +45,14 @@ public sealed class OnlineRoom : IDisposable
     public string Code => seat?.code;
     public int Id => seat?.id ?? -1;
     public bool Mixed => seat != null && seat.mixed;
+    public bool DuelHost { get; }
 
     public OnlineRoom(int mode, string code)
     {
         if (mode == 9 && (code == null || code.Length != 6 || code.Trim('0','1','2','3','4','5','6','7','8','9').Length != 0))
             throw new ArgumentException("Informe os seis números da sala.");
-        string kind = mode == 7 ? "host" : mode == 8 ? "mixed" : mode == 9 ? "join" : "quick";
+        DuelHost = mode == 13;
+        string kind = mode == 7 || DuelHost ? "host" : mode == 8 ? "mixed" : mode == 9 ? "join" : "quick";
         string number = mode == 9 ? code : "";
         _ = Task.Run(() => Run(kind, number));
     }
@@ -198,7 +200,12 @@ public sealed class OnlineRoom : IDisposable
             else if (item.id == 0)
             {
                 incoming.Recipient(Id);
-                if (!incoming.Read(length, spare, game.tick)) continue;
+                if (!incoming.Read(length, spare, game.tick))
+                {
+                    if (spare.duel && spare.players.Count == 2 && spare.Find(Id) == null)
+                        failure = "Duelo 1×1 lotado. Peça outro código.";
+                    continue;
+                }
                 (game, spare) = (spare, game);
                 lastUpdate = Time.time;
             }

@@ -38,7 +38,7 @@ public sealed partial class Arena
     {
         if (!Application.isBatchMode || !SessionState.GetBool(TestKey,false)) return;
         Debug.Log("[E2E] Scene loaded");
-        deadline = EditorApplication.timeSinceStartup + 100;
+        deadline = EditorApplication.timeSinceStartup + 135;
         EditorApplication.update += GuardTime;
         EditorApplication.update += StartDriver;
     }
@@ -161,6 +161,151 @@ public sealed partial class Arena
         }
     }
 
+    IEnumerable PrivateOnline(int mode)
+    {
+        Begin(mode,null);
+        float limit = Time.unscaledTime+12;
+        while (game==null && online!=null && Time.unscaledTime<limit) yield return null;
+        Check(game!=null && online.Connected && online.Code.Length==6, "online private host " + mode);
+        peer.Begin(9,online.Code);
+        limit = Time.unscaledTime+12;
+        while ((peer.game==null || peer.game.you<=0) && peer.online!=null && Time.unscaledTime<limit)
+            yield return null;
+        Check(peer.game!=null && peer.game.you>0 && game.players.Count==(mode==8?4:2) &&
+            peer.game.duel==(mode==13) && peer.bots.Count==(mode==8?2:0), "online two clients " + mode);
+        if (mode==13)
+        {
+            var extra = new GameObject("P3").AddComponent<Arena>();
+            extra.view.Cam.enabled=false;
+            extra.view.Cam.GetComponent<AudioListener>().enabled=false;
+            extra.Begin(9,online.Code);
+            limit=Time.unscaledTime+8;
+            while (extra.online!=null && Time.unscaledTime<limit) yield return null;
+            bool refused=extra.error!=null && extra.error.Contains("lotado") && game.players.Count==2;
+            extra.Leave();
+            Destroy(extra.gameObject);
+            Check(refused,"online duel refuses third player");
+            peer.Fire();
+            limit=Time.unscaledTime+4;
+            while (peer.game.Find(0).hp==100 && Time.unscaledTime<limit) yield return null;
+            Check(hp==66 && peer.game.Find(0).hp==66,"online duel client hits host");
+            Fire();
+            limit=Time.unscaledTime+4;
+            while (peer.hp==100 && Time.unscaledTime<limit) yield return null;
+            Check(peer.hp==66 && game.Find(peer.game.you).hp==66,"online duel host hits client");
+        }
+        peer.Leave();
+        Leave();
+        yield return new WaitForSeconds(.3f);
+    }
+
+    IEnumerable Duel()
+    {
+        Begin(12,null);
+        peer.Begin(2,"127.0.0.1");
+        yield return new WaitForSeconds(.55f);
+        Check(game.players.Count==2 && peer.game.players.Count==2 && peer.game.you==1 &&
+              game.Find(0)!=null && game.Find(1)!=null && bots.Count==0 && peer.bots.Count==0 &&
+              actors.Count==1 && peer.actors.Count==1, "X1 two human slots over UDP, no bots");
+        using (var extra = new Lan("127.0.0.1"))
+        {
+            extra.Send(new Command { seq=1 });
+            yield return new WaitForSeconds(.3f);
+            Check(game.Find(2)==null && peer.game.players.Count==2 && game.Join(2)==null,
+                "X1 rejects third player before match ends");
+        }
+        Fire();
+        yield return new WaitForSeconds(.35f);
+        Check(game.Find(1).hp==66 && peer.hp==66 && hitText.Contains("P2") &&
+            peer.damageText.Contains("P1"), "X1 host shot confirmed by both HUDs");
+        // Reverse the winner from the free PvP scenario. The remote player
+        // must be able to score all five eliminations through actual packets.
+        for (int round=1; round<=5; round++)
+        {
+            for (int shot=1; shot<=3; shot++)
+            {
+                peer.Fire();
+                yield return new WaitForSeconds(.33f);
+                int expected = Math.Max(0,100-shot*34);
+                Check(hp==expected && game.Find(0).hp==expected && peer.game.Find(0).hp==expected &&
+                    game.Find(1).shots==3*(round-1)+shot && peer.game.Find(1).shots==game.Find(1).shots,
+                    $"X1 client round {round} shot {shot}, synchronized HP {expected}");
+            }
+            Check(!weapon.gameObject.activeSelf && game.Find(1).score==round &&
+                peer.game.Find(1).score==round && game.Find(0).loss==32 && peer.game.Find(1).dealt==32 &&
+                damageText.Contains("P2") && peer.hitText.Contains("P1"),
+                $"X1 host eliminated, client score {round} mirrored");
+            if (round==5) break;
+            yield return new WaitForSeconds(Pilot.ReturnDelay+.1f);
+            Check(hp==100 && peer.game.Find(0).hp==100 && game.Find(0).life==round &&
+                peer.game.Find(0).life==round && weapon.gameObject.activeSelf && game.Find(0).ammo==17,
+                $"X1 host respawn {round} mirrored");
+        }
+        Check(game.winner==1 && peer.game.winner==1 && !peer.weapon.gameObject.activeSelf &&
+            game.Find(1).ammo==2 && peer.game.Find(1).ammo==2, "X1 remote victory and ammo mirrored");
+        int finalTrigger = peer.input.trigger;
+        peer.Fire();
+        Check(peer.input.trigger==finalTrigger,"X1 winner cannot shoot after the match");
+        peer.Leave();
+        Leave();
+        yield return null;
+        Check(game==null && peer.game==null && actors.Count==0 && peer.actors.Count==0,
+            "X1 arena and client cleaned up");
+    }
+
+    IEnumerable ExploreAndMap()
+    {
+        Begin(11,null);
+        yield return null;
+        Check(exploring && CanCollect && game==null && !weapon.gameObject.activeSelf,
+            "exploration accepts pickup search without starting a match");
+        Leave();
+        Check(!exploring && !CanCollect && selected==null, "exit exploration");
+
+        // Use the editor depth source, never a physical camera or a network
+        // room. Exercise the automatic entry path without a manual map action.
+        var randomState = UnityEngine.Random.state;
+        UnityEngine.Random.InitState(417);
+        Begin(4,null);
+        yield return null;
+        Check(view.Room.Running && game==null, "AR HARD waits for depth");
+        float end = Time.unscaledTime + 2;
+        while (game==null && Time.unscaledTime<end)
+        {
+            view.Room.SimulateRoom(-1.35f, (u,v) => 5f);
+            yield return null;
+        }
+        Check(game?.cover!=null && game.cover.UsesDepth && bots.Count>0 && bots.Count<=3,
+            "AR HARD automatic placement from simulated floor and depth");
+        var first = actors[-1];
+        var start = first.position;
+        bool walked = false;
+        // Allow a route blocked by another patrol to be replanned.
+        end = Time.unscaledTime + 5;
+        while (!walked && Time.unscaledTime<end)
+        {
+            view.Room.SimulateRoom(-1.35f, (u,v) => 5f);
+            yield return null;
+            walked = Vector3.Distance(first.position,start)>.10f &&
+                first.GetComponentInChildren<Animation>().IsPlaying("Forward");
+        }
+        UnityEngine.Random.state = randomState;
+        Debug.Log($"Patrol displacement={Vector3.Distance(first.position,start):F3} walking={walked} root={first.GetChild(0).position.y:F3}");
+        Check(walked && Mathf.Abs(first.GetChild(0).position.y+1.35f)<.01f,
+            "AR HARD patrol uses forward animation at floor height");
+        yield return new WaitForSeconds(.35f);
+        Check(!CanPlay && !weapon.gameObject.activeSelf, "AR HARD stale depth pauses play");
+        int trigger = input.trigger;
+        Fire();
+        Check(input.trigger==trigger, "AR HARD no firing without tracking");
+        view.Room.SimulateRoom(-1.35f, (u,v) => 5f);
+        yield return null;
+        Check(CanPlay && weapon.gameObject.activeSelf && first.gameObject.activeSelf,
+            "AR HARD depth recovery resumes the match");
+        Leave();
+        Check(!view.Room.Running && game==null && bots.Count==0, "AR HARD returns to menu");
+    }
+
     IEnumerator Scenarios()
     {
         yield return null;
@@ -179,6 +324,10 @@ public sealed partial class Arena
             var motion = bot.GetComponentInChildren<Animation>();
             Check(skin.bones.Length==78 && motion.isPlaying && skin.sharedMaterial,
                 bot.name+" rig and animation "+skin.sharedMesh.name);
+            var mount = skin.transform.Find("Sidearm");
+            Check(mount && Mathf.Abs(mount.localPosition.x-.145f)<.01f &&
+                Mathf.Abs(mount.localPosition.y-skin.bones[40].localPosition.y)<.06f,
+                bot.name+" pistol follows aiming wrist");
         }
         Check(scouts==1,"two distinct soldier meshes");
         CaptureBots();
@@ -220,8 +369,15 @@ public sealed partial class Arena
         yield return new WaitForSeconds(.55f);
         Check(game.players.Count==4 && peer.game.you==1 && bots.Count==2 && peer.bots.Count==2,
             "mixed room via UDP loopback");
+        cam.LookAt(actors[-1].position-Vector3.up*.4f);
+        Fire();
+        yield return new WaitForSeconds(.3f);
+        Check(game.Find(-1).hp==66 && peer.game.Find(-1).hp==66 &&
+            game.Find(0).hits==1 && peer.game.Find(0).hits==1,"mixed room bot damage mirrored");
+        cam.rotation = Quaternion.identity;
         peer.Leave(); Leave();
         yield return null;
+        foreach (var step in Duel()) yield return step;
         Begin(1,null);
         peer.Begin(2,"127.0.0.1");
         yield return new WaitForSeconds(.45f);
@@ -268,6 +424,10 @@ public sealed partial class Arena
         peer.Begin(2,"127.0.0.1");
         yield return new WaitForSeconds(7.4f);
         Check(peer.game==null && peer.error.Contains("Sem resposta"),"unreachable host returns to menu");
+        if (Environment.GetEnvironmentVariable("FSAR_PRIVATE_ONLINE")=="1")
+            foreach (int mode in new[]{13,7,8})
+                foreach (var step in PrivateOnline(mode)) yield return step;
+        foreach (var step in ExploreAndMap()) yield return step;
     }
 }
 #endif

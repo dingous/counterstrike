@@ -6,7 +6,7 @@ Protótipo de tiro em primeira pessoa para Android com ARCore. A câmera mostra 
 
 1. Abra a pasta no Unity 6000.4.5f1 com Android Build Support, SDK, NDK e OpenJDK. Abra a cena [Arena](Assets/Arena.unity). O jogo cria a câmera e os demais objetos ao entrar em Play.
 2. No Android compatível com ARCore, permita a câmera. Jogue na vertical ou na horizontal com rotação automática. Em área livre e iluminada, fique parado e mire à frente na altura dos olhos para iniciar. Ao girar o celular, o laser aguarda uma nova leitura de profundidade. A rotação preserva a partida.
-3. Escolha **Jogar contra bots** para enfrentar três bots ou escolha **Online** ou **Wi-Fi local**. Para hospedar, selecione **Só jogadores** ou **Jogadores + bots**. Há oito vagas ao todo, incluindo anfitrião e bots. O modo misto reserva duas para bots.
+3. Escolha **Treino AR**, **Duelo 1x1**, **PvP Livre** ou **H�brido**. Nos modos de rede, escolha **Online** para usar o c�digo de seis d�gitos ou **Wi-Fi local** para encontrar salas na mesma rede. O anfitri�o do duelo admite s� dois jogadores, sem bots. A partida r�pida fica em PvP Livre. O modo h�brido reserva duas das oito vagas para bots.
 4. Gire o aparelho para mirar. Os soldados com identificação coral são bots. Os drones ciano representam outros jogadores. Toque em **Tiro** para disparar e no contador para recarregar. O carregador tem 17 disparos. A recarga automática leva 1,4 s. Três acertos eliminam um adversário com vida cheia. O retorno leva 2,5 s.
 5. No Editor, arraste com o botão direito para mirar, use espaço para disparar e R para recarregar. A simulação usa fundo sólido.
 
@@ -26,21 +26,17 @@ O jogo distribui até oito pontos de coleta conforme você mostra superfícies e
 
 **Laser ON/OFF** ativa a mira de profundidade. O ponto vermelho e a distância em metros dependem de uma leitura recente do ARCore Depth além do cano. A distância representa a superfície física na mira, mesmo quando há um adversário virtual na frente. A mira comum continua disponível sem profundidade no treino normal e no multiplayer. Só o treino HARD usa obstáculos para bloquear tiros. As faíscas âmbar acompanham os disparos, os impactos turquesa indicam dano confirmado em adversários e as partículas vermelhas nas bordas indicam dano recebido.
 
-## Chão em tempo real
+## Treino com mapeamento automático
 
-No Android, mostre o piso devagar e volte a mirar à frente. O jogo procura superfícies horizontais próximas de pelo menos 0,8 m², entre 1,05 e 2,05 m abaixo da câmera. A leitura ocorre até dez vezes por segundo. Depois de várias leituras consistentes, aparece **CHÃO DETECTADO** e a altura se ajusta gradualmente durante a partida. Uma superfície elevada e ampla pode ser confundida com o piso.
+No Android, escolha **Treino AR** e depois **Treino autom�tico** ou **AR HARD** e mostre o chão e o espaço à frente. A partida começa automaticamente quando o AR encontra uma posição livre. Os outros soldados entram conforme o espaço permite, até três. Não é preciso tocar em Mapear, nivelar o aparelho ou voltar à posição de partida. Pare de mirar ao se deslocar. Jogue em um ambiente livre e iluminado, longe de escadas e de outras pessoas.
 
-O treino, o PvP e a sala **Jogadores + bots** funcionam mesmo sem detectar o piso. Antes da primeira leitura, a altura de referência é 1,64 m. Se perder o piso, o jogo mantém a última altura e avisa na tela. Cada aparelho faz a própria medição. A sala recebe apenas o deslocamento do jogador, sem o mapa da casa. A correção usa o mesmo limite de 42 cm do movimento na arena comum, então manter o celular muito baixo pode deixar os pés dos bots fora do piso. As coberturas por profundidade ficam no treino HARD.
+O AR avalia o piso até dez vezes por segundo. Para confirmar o primeiro plano, procura uma superfície horizontal de pelo menos 0,40 m², normalmente de 1,05 a 2,20 m abaixo da câmera, em três leituras consistentes. Os polígonos de piso adjacentes podem ser combinados. A altura dos olhos de cada soldado fica a 1,64 m do piso. Mesas, assentos e teto classificados são descartados, mas uma superfície elevada sem classificação ainda pode confundir o AR.
 
-## AR HARD no treino individual
+Mostre as passagens entre os cômodos para ampliar a área de patrulha. O jogo cria um mapa local temporário de um andar, com 34,56 m de lado, centrado no início da leitura. A grade de 18 cm considera oito faixas de altura. Cada observação alcança até 6 m. O mapa mantém áreas observadas fora da tela, respeita espaços desconhecidos e é descartado ao sair da partida ou quando o rastreamento perde a referência. Os bots procuram trajetos conectados, contornam superfícies e buscam abrigo ao receber dano. Só podem disparar depois de pelo menos 0,45 s com a linha de tiro livre.
 
-Escolha **AR HARD • COBERTURA** em um Android compatível com [ARCore Depth](https://developers.google.com/ar/develop/unity-arf/depth/developer-guide). Em um espaço iluminado, fique parado e mova lentamente o celular para mostrar o chão e a borda de uma parede ou de um móvel alto. Enquadre também a abertura ao lado. O número na mira indica a distância estimada em metros. Nivele o celular e toque em **Mapear e jogar**.
+O [ARCore Depth](https://developers.google.com/ar/develop/unity-arf/depth/developer-guide) informa a primeira superfície observada em cada direção. Vidro, reflexos, pouca luz, superfícies sem textura, objetos em movimento e áreas ainda não vistas limitam a detecção. No treino comum, após seis segundos sem profundidade, o jogo pode usar apenas o piso, sem oclusão de objetos. O AR HARD sempre exige profundidade. A partida pausa se a leitura necessária ficar desatualizada.
 
-O jogo procura três posições entre 1,5 e 4,5 m à frente. Cada bot procura abrigo para a cabeça e o peito ao lado de uma posição exposta. Os que encontram cobertura se alternam entre abrigo e ataque. Sem uma borda adequada, o bot usa o espaço livre disponível. A contagem no topo indica quantos encontraram abrigo. Um sofá baixo pode proteger as pernas e deixar a cabeça visível. Uma parede contínua bloqueia a visão, mas não oferece uma saída lateral. Para escolher outro enquadramento, saia e mapeie novamente.
-
-A câmera usa a profundidade do ambiente para ocultar partes do modelo. Para a lógica de combate, o jogo amostra uma grade de 129 × 73 a cada 75 ms ou mais. Tiros interceptados ficam sem dano. O bot só atira após pelo menos 0,45 s de exposição contínua. A partida pausa se a leitura ficar desatualizada ou o aparelho se afastar mais de 42 cm da posição inicial. Se não houver profundidade, volte ao treino comum.
-
-O mapa é local e temporário. São distâncias, sem identificação do tipo do móvel, mapa persistente ou simulação de caminhos pela casa. Reflexos, vidro, pouca luz, superfícies sem textura e movimentos rápidos podem causar falhas. A altura é estimada por planos horizontais e usa 1,64 m quando não houver piso confiável. No multiplayer cada aparelho tem uma referência própria, portanto o treino HARD fica separado das salas de rede.
+Na rede, o PvP sem bots dispensa piso. Cada jogador de uma sala mista precisa reconhecer o próprio chão e manter a câmera entre 1,22 e 2,06 m de altura, dentro dos 42 cm de deslocamento do protocolo. O jogo não compartilha mapas ou imagens da casa. As coberturas físicas e a patrulha por cômodos são exclusivas do treino individual.
 
 ## O que aparece em cada celular
 
@@ -82,18 +78,22 @@ O [ZIP original](Originals/Meshy_AI_Glock_17_20260331_texture_fbx.zip) tem SHA-2
 
 ## Personagens do modo bots
 
-Os bots 1 e 3 usam o soldado de BAMEN, com tonalidades diferentes. O bot 2 usa o traje de DanlyVostok. O treino inclui os três e o modo misto inclui os dois primeiros. Os personagens usam a mesma pose de mira combinada com animações laterais. A Glock é posicionada na pose de mira com recuo e clarão a cada ataque.
+Os bots 1 e 3 usam o soldado de BAMEN, com tonalidades diferentes. O bot 2 usa o traje de DanlyVostok. O treino inclui até três bots conforme o espaço livre e o modo misto inclui os dois primeiros. Os personagens usam a mesma pose de mira combinada com animações laterais. A Glock é posicionada na pose de mira com recuo e clarão a cada ataque.
 
 Os arquivos originais vieram do [acervo de personagens do projeto 3d-fps](https://github.com/cktang88/3d-fps/tree/a419182a64e71af864233a0122cf9914eec34ec0/public/assets/models/characters), conforme os [créditos da distribuição](https://github.com/cktang88/3d-fps/blob/a419182a64e71af864233a0122cf9914eec34ec0/README.md#credits--licences).
 
 - [Military Soldier](https://sketchfab.com/3d-models/free-military-soldier-rigged-e9c56308a67d4a3db62e914fafa4d198) de BAMEN, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). O [GLB com o esqueleto e clipes](Originals/Bots/soldier.glb) tem SHA-256 `6F229176B1CA49FF33605718EBFCCA7FCEE8F65D6D311CE3C86693DF9310D2D7`.
 - [Military tactical suit](https://sketchfab.com/3d-models/military-tactical-suit-lowpolygameready-ef698ce36b1545a78ce592dd3db4c7ed) de DanlyVostok (1799danly), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). O [GLB do traje](Originals/Bots/soldier_tac.glb) tem SHA-256 `1E0AF96221EE96AC673CCA6A57B6E3CD70060E85A4F496A62EF8B0E03E204100`.
-- A pose de mira vem da Universal Animation Library de [Quaternius](https://quaternius.com), CC0. O deslocamento lateral vem de [100STYLE](https://zenodo.org/records/8127870) de Ian Mason, Sebastian Starke e Taku Komura, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os clipes já haviam sido adaptados ao esqueleto pela distribuição.
+- A pose de mira vem da Universal Animation Library de [Quaternius](https://quaternius.com), CC0. A patrulha e o deslocamento lateral usam [Quick Walk e Casual Walk do Meshy](Originals/Bots/Meshy/README.md), adaptados às pernas dos soldados. Os modelos medem aproximadamente 1,80 m em posição de mira. Os movimentos 100STYLE de Ian Mason, Sebastian Starke e Taku Komura ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) permanecem nos GLBs originais.
 
-Para reconstruir `Assets/Resources/Operators.squad`, execute `python Tools/pack_bots.py` com NumPy e Pillow. A conversão unifica as peças, omite o headset solto, transfere as cores para os vértices, adapta pesos e pivôs ao esqueleto comum e combina a mira com os passos laterais. O importador Unity cria duas malhas e três clipes compartilhados. O jogo usa o arquivo convertido e não requer Python no dispositivo.
+Para reconstruir `Assets/Resources/Operators.squad`, execute `python Tools/pack_bots.py` com Blender, NumPy e Pillow. A conversão adapta os pivôs e pesos ao esqueleto compartilhado e ajusta o contato das solas com o piso por uniforme. O importador gera duas malhas e oito clipes. A validação do Unity amostra cada clipe 48 vezes e verifica o comportamento diante de obstáculos simulados.
 
 ## E2E local no Unity
 
 O método de editor `Arena.RunE2E` abre a cena do jogo em Play Mode, executa treino, sala mista e duelo com dois controladores no mesmo processo e sockets UDP em 127.0.0.1. Ele usa a porta 38471, requer um dispositivo gráfico e testa os comandos diretamente nos controladores. A captura da câmera e as verificações por pixel dos efeitos são independentes da interface de toque.
 
 Em Windows, para uma execução autorizada, inicie o editor em baixa prioridade com afinidade de um núcleo, áudio desligado e os argumentos `-batchmode -force-d3d11 -noaudio -disableAudio -job-worker-count 1 -buildTarget Android -projectPath "<pasta do projeto>" -executeMethod Arena.RunE2E -logFile "<caminho do log>"`. O próprio teste encerra o editor. Não passe `-quit` ou `-nographics`. Confira a linha `[E2E] PASS`, o código de saída zero e as imagens em `Logs/`. A simulação não avalia ARCore físico, toques, latência entre aparelhos, reprodução de áudio ou desempenho em Android.
+
+## Verifica��o por modo
+
+Consulte o [prompt de revis�o e acabamento](SUPER_PROMPT.md). A op��o de ambiente `FSAR_PRIVATE_ONLINE=1` acrescenta ao E2E tr�s salas privadas no servi�o Dingous. Essas partidas usam dois clientes do jogo e uma tentativa de entrada extra no duelo. Por padr�o o teste n�o usa o servidor p�blico.
