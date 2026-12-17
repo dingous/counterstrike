@@ -6,9 +6,25 @@ Protótipo de tiro em primeira pessoa para Android com ARCore. A câmera mostra 
 
 1. Abra a pasta no Unity 6000.4.5f1 com Android Build Support, SDK, NDK e OpenJDK. Abra a cena [Arena](Assets/Arena.unity). O jogo cria a câmera e os demais objetos ao entrar em Play.
 2. No Android compatível com ARCore, permita a câmera. Mantenha o aparelho na horizontal, em área livre e iluminada. Fique parado, com a câmera voltada para um espaço vazio na altura dos olhos ao iniciar. Cada participante pode jogar de um local diferente na mesma rede.
-3. Escolha **Jogar contra bots** para enfrentar três bots. Para hospedar, escolha **Só jogadores** ou **Jogadores + bots**. Nos outros aparelhos, informe o IPv4 do anfitrião e toque em **Entrar**. Use uma rede Wi-Fi privada com comunicação entre dispositivos e UDP 38471 disponível. Há oito vagas ao todo, incluindo anfitrião e bots. O modo misto reserva duas para bots.
+3. Escolha **Jogar contra bots** para enfrentar três bots ou escolha **Online** ou **Wi-Fi local**. Para hospedar, selecione **Só jogadores** ou **Jogadores + bots**. Há oito vagas ao todo, incluindo anfitrião e bots. O modo misto reserva duas para bots.
 4. Gire o aparelho para mirar. Os soldados com identificação coral são bots. Os drones ciano representam outros jogadores. Toque em **Tiro** para disparar e no contador para recarregar. O carregador tem 17 disparos. A recarga automática leva 1,4 s. Três acertos eliminam um adversário com vida cheia. O retorno leva 2,5 s.
 5. No Editor, arraste com o botão direito para mirar, use espaço para disparar e R para recarregar. A simulação usa fundo sólido.
+
+## Salas e partida rápida
+
+Na aba **Online**, crie a sala e compartilhe o código de seis dígitos. No outro celular, digite o código e toque em **Entrar**. **Partida rápida** procura uma sala pública PvP ou abre uma para esperar outro jogador. As salas rápidas ficam separadas das privadas.
+
+O modo online depende da implantação do serviço SignalR do Dingous em `wss://www.dingous.com.br/hubs/game/first-shoot`. O servidor identifica os participantes e retransmite pacotes AFS2 em JSON e Base64. Cada jogador recebe uma credencial temporária de reconexão na memória do aplicativo. O servidor reserva o lugar por 12 segundos após detectar a desconexão. As salas duram até 45 minutos em um único processo. Reiniciar o serviço encerra as salas. O anfitrião calcula os resultados, portanto uma versão adulterada do jogo pode afetar a partida.
+
+Em **Wi-Fi local**, escolha uma sala detectada com as setas e toque no nome para entrar. Se o roteador bloquear a descoberta, informe o IPv4 do anfitrião. Use rede privada com comunicação entre dispositivos e UDP 38471 disponível. Este modo independe do servidor online.
+
+## Arsenal e mira
+
+No Android, toque em **Explorar e pegar armas**. Pare em um local livre, mostre o chão ou uma mesa e aguarde o reconhecimento de uma superfície horizontal. Mire na Glock a até 2,6 m e toque em **Pegar**. Volte ao menu para jogar com duas pistolas. Também é possível pegar uma durante a partida. As mãos alternam os disparos e compartilham o carregador de 17 tiros, a cadência e o dano. Sair da partida desfaz a coleta.
+
+O jogo distribui até oito pontos de coleta conforme você mostra superfícies em diferentes cômodos, com pelo menos 2,7 m entre eles. São posições locais e temporárias. O jogo não classifica cômodos e não compartilha a planta da casa. Explore sem olhar para a tela ao caminhar e fique parado durante o combate.
+
+**Laser ON/OFF** ativa a mira de profundidade. O ponto vermelho e a distância em metros dependem de uma leitura recente do ARCore Depth além do cano. A distância representa a superfície física na mira, mesmo quando há um adversário virtual na frente. A mira comum continua disponível sem profundidade no treino normal e no multiplayer. Só o treino HARD usa obstáculos para bloquear tiros. As faíscas âmbar acompanham os disparos, os impactos turquesa indicam dano confirmado em adversários e as partículas vermelhas nas bordas indicam dano recebido.
 
 ## Chão em tempo real
 
@@ -38,7 +54,7 @@ Os dois celulares precisam da mesma versão do jogo. O protocolo binário AFS2 s
 
 O anfitrião calcula acertos, cadência, vida, retorno e resultado. Os clientes enviam direção, deslocamento relativo limitado a 42 cm, comandos e números de sequência. A rede não transmite imagens da câmera. O protocolo UDP não tem autenticação nem criptografia. Use somente em rede confiável. A sala termina quando o anfitrião sai.
 
-Cada jogador vê a arena virtual calibrada pela própria direção inicial. Os soldados se orientam para a câmera de cada participante. Nas salas de rede não há âncora física compartilhada, detecção de pessoas, oclusão por paredes reais, pareamento pela internet ou servidor externo. Os bots se deslocam lateralmente e atacam jogadores por probabilidade. A área de acerto aproxima cabeça, tronco e pernas. Inicie outra partida pelo menu para recalibrar a direção.
+Cada jogador vê a arena virtual calibrada pela própria direção inicial. Os soldados se orientam para a câmera de cada participante. Nas salas de rede não há âncora física compartilhada, detecção de pessoas ou oclusão por paredes reais. Os bots se deslocam lateralmente e atacam jogadores por probabilidade. A área de acerto aproxima cabeça, tronco e pernas. Inicie outra partida pelo menu para recalibrar a direção.
 
 O projeto usa o renderizador integrado e Input Manager legado. A configuração de XR pode ser reaplicada pelo menu **Tools > Arena > Configurar ARCore**. O método de Editor `ImportCheck.Validate` confere a malha e o material e compila os scripts Android em Library/ArenaScripts sem criar APK. A validação em aparelhos físicos deve incluir permissão da câmera, rastreamento, enquadramento e partidas entre dispositivos.
 

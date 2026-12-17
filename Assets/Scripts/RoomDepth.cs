@@ -20,12 +20,14 @@ public sealed class RoomDepth
     float floorY = 0, floorSeen = -10;
     public string FloorStatus => !HasFloor ? "CHÃO • MOSTRE O PISO" :
         Time.unscaledTime - floorSeen > 1f ? "CHÃO • ÚLTIMA ALTURA" : "CHÃO DETECTADO";
-    public bool Fresh => Running && Time.unscaledTime - last < .22f &&
+    bool sampling;
+    public bool Fresh => sampling && Time.unscaledTime - last < .22f &&
         (cam.transform.position - samplePosition).sqrMagnitude < .01f &&
         Quaternion.Angle(cam.transform.rotation, sampleRotation) < 7f;
 #if UNITY_ANDROID && !UNITY_EDITOR
     readonly AROcclusionManager occlusion;
     readonly ARPlaneManager planes;
+    public ARPlaneManager Planes => planes;
     float nextFloor, candidateY;
     int confirmations;
     float next;
@@ -36,7 +38,7 @@ public sealed class RoomDepth
 
     void Frame(ARCameraFrameEventArgs frame)
     {
-        if (!Running || !frame.displayMatrix.HasValue) return;
+        if (!sampling || !frame.displayMatrix.HasValue) return;
         // Same row-vector transform as ARCoreBackground.shader.
         uv = frame.displayMatrix.Value.transpose;
         mapped = true;
@@ -56,10 +58,11 @@ public sealed class RoomDepth
 #endif
     }
 
-    public void Enable(bool on)
+    public void Enable(bool on, bool laser = false)
     {
-        if (Running == on) return;
+        if (Running == on && sampling == (on || laser)) return;
         Running = on;
+        sampling = on || laser;
         last = -10;
         Reading = null;
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -67,8 +70,11 @@ public sealed class RoomDepth
         decimetres = -1;
         mapped = false;
         previous = -1;
-        occlusion.requestedEnvironmentDepthMode = on ? EnvironmentDepthMode.Fastest : EnvironmentDepthMode.Disabled;
-        occlusion.enabled = on;
+        // A rangefinder must never hide a network opponent behind a local wall.
+        occlusion.requestedOcclusionPreferenceMode = on ? OcclusionPreferenceMode.PreferEnvironmentOcclusion :
+            OcclusionPreferenceMode.NoOcclusion;
+        occlusion.requestedEnvironmentDepthMode = sampling ? EnvironmentDepthMode.Fastest : EnvironmentDepthMode.Disabled;
+        occlusion.enabled = sampling;
         // No further occlusion frames arrive to clear ARCore's material keyword after stopping.
         if (!on) cam.GetComponent<ARCameraBackground>().material?.DisableKeyword("ARCORE_ENVIRONMENT_DEPTH_ENABLED");
 #endif
@@ -85,7 +91,7 @@ public sealed class RoomDepth
             RefreshFloor();
         }
 #endif
-        if (!Running) return;
+        if (!sampling) return;
         if (!tracking) { last = -10; return; }
 #if UNITY_ANDROID && !UNITY_EDITOR
         if (!mapped || Time.unscaledTime < next) return;

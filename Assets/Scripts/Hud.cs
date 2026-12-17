@@ -32,9 +32,10 @@ public sealed partial class Arena
 
     void OnGUI()
     {
-        if (game == null)
+        if (exploring) { DrawLoot(); return; }
+        if (game == null && online == null)
         {
-            Menu.Draw(view.Ready, view.Status, error, Begin, view.Room, Time.unscaledTime - scanStarted);
+            Menu.Draw(view.Ready, view.Status, error, Begin, view.Room, Time.unscaledTime - scanStarted, discovery, Dual);
             return;
         }
         var area = Screen.safeArea;
@@ -43,6 +44,13 @@ public sealed partial class Arena
         float left = area.xMin, top = Screen.height - area.yMax, right = area.xMax, bottom = top + area.height;
         float x = Screen.width * .5f, y = Screen.height * .5f;
         Rect Center(float w, float h, float offset) => new Rect(x-w*s/2,y+offset*s-h*s/2,w*s,h*s);
+        if (game == null)
+        {
+            Panel(Center(490,160,0),Dark);
+            Caption(Center(460,58,-35),"Conectando ao Dingous…",24,Cyan);
+            if (Button(Center(260,56,34),"CANCELAR",Cyan,Dark)) Leave();
+            return;
+        }
         var me = game.Find(game.you);
         float elapsed = Time.unscaledTime - deathStart;
         bool dying = me != null && me.hp == 0 && (!game.Over || elapsed < Pilot.ReturnDelay);
@@ -82,7 +90,8 @@ public sealed partial class Arena
         if (me == null || !CanPlay)
         {
             Panel(Center(750,78,0),Dark);
-            Caption(Center(750,78,0),me == null ? "Conectando a " + address :
+            Caption(Center(750,78,0),WaitingOnline ? "Reconectando à sala…" :
+                me == null ? "Conectando a " + address :
                 !view.Ready ? view.Status : OutsideRoom ? "PAUSA  •  Volte à posição inicial." :
                 "PAUSA  •  Estabilize a câmera para recuperar a profundidade.",20,Color.white);
             return;
@@ -91,13 +100,15 @@ public sealed partial class Arena
         Panel(info,Dark);
         Caption(new Rect(info.x,info.y,info.width,27*s),address + "   /   " + me.Name,17,Cyan);
         Caption(new Rect(info.x,info.y+26*s,info.width,24*s),view.Room.FloorStatus,15,Color.white);
+        DrawLaser(right, top, x, y, s);
         var score = new Rect(x-144*s,top+14*s,288*s,52*s);
         Panel(score,Dark);
         Caption(score,$"BAIXAS   {me.score} / 5     •     {game.players.Count} EM JOGO",18,Color.white);
         if (game.players.Count == 1)
         {
             Panel(Center(440,62,0),Dark);
-            Caption(Center(440,62,0),"Aguardando outro jogador…",23,Cyan);
+            Caption(Center(440,62,0),online != null && !quick ? "Compartilhe o código  " + online.Code :
+                "Aguardando outro jogador…",23,Cyan);
             return;
         }
 
@@ -162,5 +173,6 @@ public sealed partial class Arena
             Panel(banner,Dark);
             Caption(banner,damageText,19,Red);
         }
+        DrawLoot();
     }
 }

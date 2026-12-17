@@ -9,6 +9,10 @@ public sealed partial class Arena : MonoBehaviour
     ArView view;
     Transform weapon;
     Lan lan;
+    Lan.Discovery discovery;
+    OnlineRoom online;
+    bool exploring, quick;
+    bool WaitingOnline => online != null && (!online.Connected || client && Time.time - lastUpdate > 2);
     Match game;
     Command input;
     readonly Dictionary<int, Transform> actors = new Dictionary<int, Transform>();
@@ -26,7 +30,7 @@ public sealed partial class Arena : MonoBehaviour
     string error, address;
     float scanStarted, floorOffset;
     bool OutsideRoom => (view.Cam.transform.position - origin).sqrMagnitude > .42f * .42f;
-    bool CanPlay => view.Ready && (game?.cover == null || (view.Room.Fresh && !OutsideRoom));
+    bool CanPlay => !WaitingOnline && view.Ready && (game?.cover == null || (view.Room.Fresh && !OutsideRoom));
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -78,6 +82,7 @@ public sealed partial class Arena : MonoBehaviour
 
     void Begin(int mode, string ip)
     {
+        if (mode == 11) { exploring = true; error = null; return; }
         if (mode == 4)
         {
             error = null;
@@ -100,18 +105,33 @@ public sealed partial class Arena : MonoBehaviour
             error = "Nivele o celular e toque em MAPEAR novamente.";
             return;
         }
-        try { if (mode != 0) lan = new Lan(ip); }
+        try
+        {
+            if (mode >= 7)
+            {
+                quick = mode == 10;
+                online = new OnlineRoom(mode, ip);
+            }
+            else if (mode != 0) lan = new Lan(ip);
+        }
         catch (Exception e) when (e is SocketException || e is ArgumentException)
         {
             error = "Falha na rede. Confira o IPv4, a conexão Wi-Fi e a porta UDP 38471.";
             return;
         }
         error = null;
-        client = mode == 2;
-        address = client ? ip : mode == 0 ? "TREINO" : LocalIP();
         heading = Quaternion.LookRotation(forward);
         origin = cam.position;
         floorOffset = view.Room.EyeOffset(origin);
+        if (online == null) StartMatch(mode, ip, hard);
+    }
+
+    void StartMatch(int mode, string ip, bool hard)
+    {
+        view.Room.Enable(hard, laserEnabled);
+        client = mode == 2;
+        address = online != null ? (quick ? "RÁPIDA" : "SALA " + online.Code) :
+            client ? ip : mode == 0 ? "TREINO" : LocalIP();
         game = new Match();
         input = new Command();
         kick = marker = hurt = nextSync = nextFire = hits = taken = 0;
@@ -144,6 +164,11 @@ public sealed partial class Arena : MonoBehaviour
 
     void Leave(string reason = null)
     {
+        if (beam) beam.enabled = false;
+        CloseLoot();
+        exploring = false;
+        online?.Dispose();
+        online = null;
         view.Room.Enable(false);
         error = reason;
         defeat.Stop();
@@ -156,7 +181,14 @@ public sealed partial class Arena : MonoBehaviour
         bots.Clear();
     }
 
-    void OnDestroy() => lan?.Dispose();
+    void OnDestroy()
+    {
+        if (laserMaterial) Destroy(laserMaterial);
+        CloseLoot();
+        discovery?.Dispose();
+        online?.Dispose();
+        lan?.Dispose();
+    }
 
     Vector3 PlayerDisplacement(Vector3 displacement)
     {
@@ -176,6 +208,23 @@ public sealed partial class Arena : MonoBehaviour
     void Update()
     {
         view.Room.Refresh(view.Ready);
+        if (game == null && online == null && !exploring && !view.Room.Running && Menu.SearchingLan)
+            (discovery ??= new Lan.Discovery()).Poll();
+        else if (discovery != null) { discovery.Dispose(); discovery = null; }
+        if (exploring)
+        {
+            if (Input.GetKeyDown(KeyCode.Escape)) Leave();
+            else UpdateLoot();
+            return;
+        }
+        if (online != null && game?.Over != true)
+        {
+            if (Input.GetKeyDown(KeyCode.Escape)) { Leave(); return; }
+            if (game == null && online.Connected)
+                StartMatch(online.Id != 0 ? 2 : online.Mixed ? 3 : 1, null, false);
+            if (game != null) online.Poll(ref game, ref lastUpdate);
+            if (online.Error != null && game?.Over != true) { Leave(online.Error); return; }
+        }
         if (view.Room.Running && game == null && Input.GetKeyDown(KeyCode.Escape)) Leave();
         if (game == null) return;
         if (Input.GetKeyDown(KeyCode.Escape)) { Leave(); return; }
@@ -187,7 +236,16 @@ public sealed partial class Arena : MonoBehaviour
             lan.Dispose();
             lan = null;
         }
-        if (client && !game.Over && Time.time - lastUpdate > 7) { Leave("Sem resposta. Confira o IP e a rede ou se a sala está cheia."); return; }
+        if (client && game.Over && online != null)
+        {
+            online.Dispose();
+            online = null;
+        }
+        if (client && !game.Over && Time.time - lastUpdate > (online != null ? 24 : 7))
+        {
+            Leave(online != null ? "Sem resposta do anfitrião." : "Sem resposta. Confira o IP e a rede ou se a sala está cheia.");
+            return;
+        }
 
         var cam = view.Cam;
         var inverse = Quaternion.Inverse(heading);
@@ -209,12 +267,19 @@ public sealed partial class Arena : MonoBehaviour
             if (ready && game.cover != null)
                 foreach (var bot in game.players)
                     if (bot.id < 0) game.cover.AlignFloor(bot, floorOffset);
-            if (lan != null || ready) game.Advance(Time.deltaTime, lan);
+            if (lan != null || ready || online != null && online.Connected)
+                game.Advance(Time.deltaTime, lan, online != null);
         }
-        if (lan != null && (game.dirty || Time.time >= nextSync))
+        if ((lan != null || online != null && online.Connected && !(client && game.Over)) &&
+            (game.dirty || Time.time >= nextSync))
         {
-            nextSync = Time.time + .05f;
-            if (client) lan.Send(input);
+            nextSync = Time.time + (game.Over && online != null ? 1f : .05f);
+            if (online != null)
+            {
+                if (client) online.Send(input);
+                else online.Broadcast(game);
+            }
+            else if (client) lan.Send(input);
             else lan.Broadcast(game);
         }
         var me = game.Find(game.you);
@@ -276,6 +341,7 @@ public sealed partial class Arena : MonoBehaviour
             if (p.id < 0) bots[p.id].Display(p, cam.transform.position, game.cover != null);
             else actor.LookAt(cam.transform);
         }
+        UpdateLoot();
     }
 
     void Fire()
@@ -299,7 +365,8 @@ public sealed partial class Arena : MonoBehaviour
         if (client)
         {
             input.seq++;
-            lan.Send(input);
+            if (online != null) online.Send(input);
+            else lan.Send(input);
             nextSync = Time.time + .05f;
         }
     }

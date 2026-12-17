@@ -16,6 +16,135 @@ public sealed class Lan : IDisposable
     const int TimeoutSeconds = 10;
     const int MaxPacketsPerFrame = 64;
 
+    // Separate from AFS2 commands and snapshots. The browser sends a limited
+    // broadcast; the host answers that ephemeral port without joining a player.
+    const int BeaconSize = 22;
+    long replyWindow;
+    int replies;
+
+    static bool LocalAddress(IPAddress address)
+    {
+        var b = address.GetAddressBytes();
+        return b.Length == 4 && (b[0] == 10 || b[0] == 127 ||
+            b[0] == 192 && b[1] == 168 || b[0] == 172 && b[1] >= 16 && b[1] <= 31 ||
+            b[0] == 169 && b[1] == 254);
+    }
+
+    void ReplyToBrowser(Match game, IPEndPoint browser)
+    {
+        var b = input.bytes;
+        if (b[0] != 'F' || b[1] != 'S' || b[2] != 'L' || b[3] != 2 ||
+            b[4] != 0 || b[5] != 0 || game.Over || game.players.Count >= 8 ||
+            peers.Count >= MaxClients || !LocalAddress(browser.Address)) return;
+        long now = clock.ElapsedMilliseconds;
+        if (now >= replyWindow) { replyWindow = now + 1000; replies = 0; }
+        if (replies >= 16) return;
+        replies++;
+        b[4] = (byte)game.players.Count;
+        foreach (var player in game.players)
+            if (player.id < 0) { b[5] = 1; break; }
+        // Same-size reply echoes the session nonce. Never send player data.
+        try { socket.SendTo(b, BeaconSize, SocketFlags.None, browser); }
+        catch (SocketException) { /* Another probe will follow. */ }
+    }
+
+    public sealed class Room
+    {
+        public string Ip { get; internal set; }
+        public int Players { get; internal set; }
+        public bool Hybrid { get; internal set; }
+        internal long seen;
+    }
+
+    public sealed class Discovery : IDisposable
+    {
+        readonly List<Room> rooms = new List<Room>();
+        readonly Stopwatch timer = Stopwatch.StartNew();
+        readonly byte[] probe = new byte[BeaconSize];
+        readonly byte[] buffer = new byte[BeaconSize + 1];
+        readonly IPEndPoint destination = new IPEndPoint(IPAddress.Broadcast, Port);
+        EndPoint source = new IPEndPoint(IPAddress.Any, 0);
+        Socket browser;
+        long nextProbe;
+        bool closed;
+
+        public IReadOnlyList<Room> Rooms => rooms;
+        public bool Unavailable { get; private set; }
+
+        public Discovery()
+        {
+            probe[0] = (byte)'F'; probe[1] = (byte)'S'; probe[2] = (byte)'L'; probe[3] = 2;
+            Guid.NewGuid().ToByteArray().CopyTo(probe, 6);
+        }
+
+        public void Poll()
+        {
+            if (closed) return;
+            long now = timer.ElapsedMilliseconds;
+            for (int i = rooms.Count - 1; i >= 0; i--)
+                if (now - rooms[i].seen > 3200) rooms.RemoveAt(i);
+            try
+            {
+                if (now >= nextProbe)
+                {
+                    nextProbe = now + 1000;
+                    if (browser == null)
+                    {
+                        browser = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+                        browser.Blocking = false;
+                        browser.EnableBroadcast = true;
+                        browser.Bind(new IPEndPoint(IPAddress.Any, 0));
+                    }
+                    browser.SendTo(probe, destination);
+                    Unavailable = false;
+                }
+                if (browser == null) return;
+                for (int i = 0; i < 16 && browser.Poll(0, SelectMode.SelectRead); i++)
+                {
+                    int length;
+                    try { length = browser.ReceiveFrom(buffer, ref source); }
+                    catch (SocketException e) when (e.SocketErrorCode == SocketError.MessageSize) { continue; }
+                    if (length == BeaconSize) ReadRoom((IPEndPoint)source, now);
+                }
+            }
+            catch (SocketException)
+            {
+                Unavailable = true;
+                browser?.Dispose();
+                browser = null;
+            }
+        }
+
+        void ReadRoom(IPEndPoint from, long now)
+        {
+            if (from.Port != Port || buffer[4] < 1 || buffer[4] >= 8 || buffer[5] > 1) return;
+            for (int i = 0; i < BeaconSize; i++)
+                if (i != 4 && i != 5 && buffer[i] != probe[i]) return;
+            if (!LocalAddress(from.Address)) return;
+            string ip = from.Address.ToString();
+            Room room = null;
+            foreach (var r in rooms)
+                if (r.Ip == ip) { room = r; break; }
+            if (room == null)
+            {
+                if (rooms.Count >= 32) return;
+                room = new Room { Ip = ip };
+                rooms.Add(room);
+            }
+            room.Players = buffer[4];
+            room.Hybrid = buffer[5] == 1;
+            room.seen = now;
+        }
+
+        public void Dispose()
+        {
+            closed = true;
+            browser?.Dispose();
+            browser = null;
+            rooms.Clear();
+        }
+    }
+
     sealed class Peer
     {
         public IPEndPoint address;
@@ -109,6 +238,11 @@ public sealed class Lan : IDisposable
 
             if (host)
             {
+                if (count == BeaconSize)
+                {
+                    ReplyToBrowser(game, (IPEndPoint)sender);
+                    continue;
+                }
                 if (!input.Read(count, command)) continue;
                 int id = Identify((IPEndPoint)sender);
                 if (id >= 0) game.Apply(id, command);

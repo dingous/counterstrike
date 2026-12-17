@@ -22,6 +22,12 @@ internal static class ImportCheck
         Debug.Log("Bot import OK: " + string.Join(", ",movement.Select(c=>c.name)));
         var music = Resources.Load<AudioClip>("Defeat");
         var impact = Resources.Load<Shader>("Impact");
+        var sparks = Resources.Load<Shader>("CombatSparks");
+        var laser = Resources.Load<Shader>("DepthLaser");
+        if (!laser || ShaderUtil.ShaderHasError(laser))
+            throw new InvalidOperationException("Falha ao importar o laser.");
+        if (!sparks || ShaderUtil.ShaderHasError(sparks))
+            throw new InvalidOperationException("Falha ao importar as partículas de combate.");
         if (!music || music.length <= 0 || music.length > Pilot.ReturnDelay ||
             !impact || ShaderUtil.ShaderHasError(impact))
             throw new InvalidOperationException("Falha ao importar efeitos de combate.");

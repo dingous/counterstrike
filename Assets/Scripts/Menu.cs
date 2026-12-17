@@ -8,7 +8,13 @@ public static class Menu
     static readonly Color Ink = new Color32(10, 20, 30, 255);
     static readonly Color Card = new Color32(29, 45, 59, 248);
     static readonly Color Soft = new Color32(196, 215, 227, 255);
+    static readonly Color Slate = new Color32(47, 67, 83, 255);
     static string ip = "";
+    static string code = "";
+    static string selectedIp;
+    static string pressedIp;
+    static bool lanTab;
+    public static bool SearchingLan => lanTab && !credits && !privacy;
     static Texture2D logo;
     static bool credits;
     static bool privacy;
@@ -49,8 +55,77 @@ public static class Menu
         return hit;
     }
 
+    static void Tab(Rect rect, string name, bool local)
+    {
+        bool active = lanTab == local;
+        bool pressed = GUIUtility.hotControl != 0 && rect.Contains(Event.current.mousePosition);
+        Fill(rect, active ? Ice : pressed ? Slate : Ink, 11);
+        Text(rect, name, 20, active ? Ink : Soft, true, TextAnchor.MiddleCenter);
+        if (!GUI.Button(rect, GUIContent.none, GUIStyle.none) || active) return;
+        GUI.FocusControl(null);
+        lanTab = local;
+    }
+
+    // Keep the same host selected when a different room expires or joins.
+    static string BrowseRooms(Lan.Discovery discovery, bool ready)
+    {
+        var rooms = discovery?.Rooms;
+        // Keep control ordering stable while someone types a manual address.
+        int count = rooms?.Count ?? 0;
+        int index = 0;
+        for (int i = 0; i < count; i++)
+            if (rooms[i].Ip == selectedIp) { index = i; break; }
+        if (Button(Box(474, 198, 64, 64), "<", count > 1, Soft))
+            index = (index + count - 1) % count;
+        if (Button(Box(1008, 198, 64, 64), ">", count > 1, Soft))
+            index = (index + 1) % count;
+        var room = count == 0 ? null : rooms[index];
+        selectedIp = room?.Ip;
+        var join = Box(548, 198, 450, 64);
+        if (Event.current.type == EventType.MouseDown && join.Contains(Event.current.mousePosition))
+            pressedIp = selectedIp;
+        bool hit = Button(join, "", ready && room != null, Ice);
+        if (room == null)
+        {
+            bool unavailable = discovery != null && discovery.Unavailable;
+            Fill(join, Ink, 12);
+            Text(Box(548, 201, 450, 31), unavailable ? "Busca indisponível" : "Buscando salas no Wi-Fi…",
+                20, unavailable ? Coral : Soft, true, TextAnchor.MiddleCenter);
+            Text(Box(548, 230, 450, 28), "Você também pode entrar pelo IP", 17, Soft, false, TextAnchor.MiddleCenter);
+            return null;
+        }
+        string kind = room.Hybrid ? "HÍBRIDO" : "PVP";
+        var color = ready ? Ink : Soft;
+        Text(Box(548, 201, 450, 31), $"ENTRAR   •   {kind}   •   {room.Players}/8", 21, color, true, TextAnchor.MiddleCenter);
+        Text(Box(548, 230, 450, 28), $"Sala {index + 1} de {rooms.Count}    /    {room.Ip}", 17, color, false, TextAnchor.MiddleCenter);
+        return hit && pressedIp == selectedIp ? selectedIp : null;
+    }
+
+    static void EntryField()
+    {
+        var rect = Box(474, 374, 366, 62);
+        string control = lanTab ? "HostIPv4" : "RoomCode";
+        string value = lanTab ? ip : code;
+        string hint = lanTab ? "IP manual do anfitrião" : "Código de 6 dígitos";
+        field.fontSize = Mathf.RoundToInt(24 * scale);
+        field.padding.left = Mathf.RoundToInt(16 * scale);
+        field.padding.right = Mathf.RoundToInt(10 * scale);
+        GUI.SetNextControlName(control);
+        string edited = GUI.TextField(rect, value, lanTab ? 15 : 6, field);
+        if (lanTab) ip = edited;
+        else if (edited != code)
+        {
+            // Preserve leading zeroes and accept only the relay's ASCII digits.
+            code = "";
+            foreach (char c in edited)
+                if (c >= '0' && c <= '9' && code.Length < 6) code += c;
+        }
+        if (edited.Length == 0 && GUI.GetNameOfFocusedControl() != control)
+            Text(Box(490, 374, 340, 62), hint, 21, Soft);
+    }
+
     public static void Draw(bool ready, string status, string error, Action<int, string> start,
-        RoomDepth room, float scanTime)
+        RoomDepth room, float scanTime, Lan.Discovery discovery, bool dual)
     {
         var safe = Screen.safeArea;
         scale = Mathf.Min(safe.width / 1120, safe.height / 600);
@@ -101,10 +176,10 @@ public static class Menu
         {
             Fill(Box(24,116,1072,462),Card,20);
             Text(Box(54,136,1012,52),"CÂMERA E PRIVACIDADE",28,Ice,true);
-            Text(Box(54,190,1012,238),
-                "A câmera permite posicionar os adversários no ambiente. O jogo não grava nem envia as imagens aos outros jogadores.\n\n" +
-                "O Google fornece o Google Play Services para RA (ARCore). O Google trata dados desse serviço conforme a Política de Privacidade do Google.\n\n" +
-                "No multiplayer, os aparelhos trocam dados de movimento e da partida pela rede local, sem criptografia. Use apenas Wi-Fi de confiança.",22,Soft);
+            Text(Box(54,190,1012,246),
+                "O jogo usa a câmera para posicionar adversários. Não grava nem envia imagens. O Google processa dados do ARCore conforme sua Política de Privacidade.\n\n" +
+                "O anfitrião controla a partida e confirma os acertos. No modo online, o Dingous retransmite movimentos, disparos e placar por conexões criptografadas (WSS).\n\n" +
+                "No Wi-Fi local, a busca mostra o IP das salas disponíveis. Os aparelhos trocam dados da partida sem criptografia. Use uma rede de confiança.",21,Soft);
             if (Button(Box(54,452,310,74),"POLÍTICA DO GOOGLE",true,Ice))
                 Application.OpenURL("https://policies.google.com/privacy?hl=pt-BR");
             if (Button(Box(384,452,272,74),"ARCORE",true,Ice))
@@ -131,27 +206,35 @@ public static class Menu
 
         int choice = -1;
         Fill(Box(24, 116, 410, 338), Card, 20);
-        Text(Box(50, 135, 350, 34), "INDIVIDUAL", 18, Ice, true);
-        Text(Box(50, 171, 360, 60), "Treino com bots", 38, Color.white, true);
-        Text(Box(50, 226, 354, 46), "Três soldados   /   5 eliminações", 21, Soft);
-        if (Button(Box(48, 278, 362, 68), "JOGAR CONTRA BOTS", ready, Ice)) choice = 0;
-        if (Button(Box(48, 359, 362, 70), "AR HARD  •  COBERTURA", ready, Coral)) choice = 4;
+        Text(Box(50, 134, 350, 46), "ARSENAL AR", 18, Ice, true);
+        if (Button(Box(48, 188, 362, 64), dual ? "GLOCK DUPLA  •  EQUIPADA" : "EXPLORAR E PEGAR ARMAS", ready, Soft)) choice = 11;
+        Text(Box(50, 258, 360, 38), "TREINO   /   3 BOTS", 18, Ice, true);
+        if (Button(Box(48, 302, 362, 58), "JOGAR CONTRA BOTS", ready, Ice)) choice = 0;
+        if (Button(Box(48, 374, 362, 62), "AR HARD  •  COBERTURA", ready, Coral)) choice = 4;
 
         Fill(Box(450, 116, 646, 338), Card, 20);
-        Text(Box(476, 135, 593, 34), "MULTIPLAYER   /   MESMA REDE WI-FI", 18, Coral, true);
-        Text(Box(476, 175, 590, 40), "Criar partida", 28, Color.white, true);
-        if (Button(Box(474, 224, 286, 70), "Só jogadores", ready, Coral)) choice = 1;
-        if (Button(Box(774, 224, 298, 70), "Jogadores + bots", ready, Coral)) choice = 3;
-        Text(Box(476, 305, 580, 46), "Entrar pelo IP do anfitrião", 22, Color.white, true);
+        Text(Box(476, 132, 184, 54), "MULTIPLAYER", 18, Coral, true);
+        Tab(Box(662, 132, 197, 54), "ONLINE", false);
+        Tab(Box(867, 132, 205, 54), "WI-FI LOCAL", true);
+        string target = null;
+        if (lanTab)
+        {
+            target = BrowseRooms(discovery, ready);
+            if (target != null) choice = 2;
+        }
+        else if (Button(Box(474, 198, 598, 64), "PARTIDA RÁPIDA   •   PVP", ready, Ice)) choice = 10;
 
-        field.fontSize = Mathf.RoundToInt(24 * scale);
-        field.padding = new RectOffset((int)(16 * scale), (int)(10 * scale), 0, 0);
-        Rect input = Box(474, 359, 338, 70);
-        GUI.SetNextControlName("HostIPv4");
-        ip = GUI.TextField(input, ip, 15, field);
-        if (ip.Length == 0 && GUI.GetNameOfFocusedControl() != "HostIPv4")
-            Text(Box(490, 359, 306, 70), "Ex. 192.168.0.12", 22, Soft);
-        if (Button(Box(826, 359, 246, 70), "ENTRAR", ready && ip.Trim().Length > 0, Ice)) choice = 2;
+        Text(Box(476, 264, 230, 37), "CRIAR SALA", 18, Color.white, true);
+        Text(Box(708, 264, 362, 37), "Até 8 participantes", 18, Soft, false, TextAnchor.MiddleRight);
+        if (Button(Box(474, 302, 292, 58), "Só jogadores", ready, Coral)) choice = lanTab ? 1 : 7;
+        if (Button(Box(778, 302, 294, 58), "Jogadores + bots", ready, Coral)) choice = lanTab ? 3 : 8;
+        EntryField();
+        bool filled = lanTab ? !string.IsNullOrWhiteSpace(ip) : code.Length == 6;
+        if (Button(Box(852, 374, 220, 62), "ENTRAR", ready && filled, Soft))
+        {
+            choice = lanTab ? 2 : 9;
+            target = lanTab ? ip.Trim() : code;
+        }
 
         Text(Box(24, 460, 526, 52), "Usa Google Play Services para RA (ARCore)", 20, Color.white, true, TextAnchor.MiddleCenter);
         if (Button(Box(568,460,316,52),"CÂMERA E PRIVACIDADE",true,Ice)) privacy = true;
@@ -165,7 +248,7 @@ public static class Menu
         if (choice >= 0)
         {
             GUI.FocusControl(null);
-            start(choice, choice == 2 ? ip.Trim() : null);
+            start(choice, target);
         }
     }
 }

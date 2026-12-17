@@ -169,13 +169,13 @@ public class Match
         if (++attacker.score >= 5) winner = attacker.id;
     }
 
-    public void Advance(float dt, Lan lan)
+    public void Advance(float dt, Lan lan, bool online = false)
     {
         if (Over) return;
         for (int i = players.Count - 1; i >= 0; i--)
         {
             var p = players[i];
-            if (p.id > 0 && Time.time - p.seen > 6)
+            if (!online && p.id > 0 && Time.time - p.seen > 6)
             {
                 players.RemoveAt(i);
                 lan?.Forget(p.id);
