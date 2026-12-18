@@ -1,6 +1,12 @@
 # First Shoot AR no Google Play
 
+## Preparação da versão 0.4.0 (código 4) · 18 de dezembro de 2026
+
+A política de privacidade foi atualizada no site da Dingous com os dados trocados no Presencial Beta e a indicação de que o Cooperativo usa a conexão online. O conteúdo público conferiu com o arquivo local, SHA-256 `04B26481C1D441D2DDA55C321EBC9AC5BE102AC2CAA0E8B75060F58538CFECA4`. As [notas da versão](pt-BR.md) descrevem os novos modos e os botões arredondados.
+
 ## Versão 0.3.0 (código 3) · 17 de dezembro de 2026
+
+Em 18 de dezembro, o Console confirmou a versão 3 (0.3.0) disponível para os testadores selecionados no teste fechado Alpha.
 
 O Google Play confirmou o envio de uma mudança para revisão em **Teste fechado – Alpha**. A tela indicou **Alterações em análise**, com lançamento completo para os testadores elegíveis após aprovação. Na consulta, a 0.2.0 continuava disponível. A cobertura de 1.816 telefones e 234 tablets foi mantida.
 

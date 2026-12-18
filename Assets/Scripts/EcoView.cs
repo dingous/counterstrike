@@ -47,7 +47,7 @@ public sealed class EcoView
     {
         bool enabled = ready && active <= 0;
         bool pressed = enabled && GUIUtility.hotControl != 0 && r.Contains(Event.current.mousePosition);
-        Fill(r,pressed ? Color.white : enabled ? accent : Ink);
+        Fill(r,pressed ? Color.white : enabled ? accent : Ink,Menu.ButtonRadius);
         Text(r,active > 0 ? $"{name}\n{Mathf.CeilToInt(active)} s" : name,19,
             enabled ? Ink : active > 0 ? accent : Color.gray);
         return GUI.Button(r, GUIContent.none, GUIStyle.none) && enabled;

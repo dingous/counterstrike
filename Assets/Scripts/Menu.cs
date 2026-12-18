@@ -3,6 +3,7 @@ using UnityEngine;
 
 public static class Menu
 {
+    public const float ButtonRadius = 16f;
     static readonly Color Ice = new Color32(54, 245, 226, 255);
     static readonly Color Coral = new Color32(255, 130, 105, 255);
     static readonly Color Ink = new Color32(10, 20, 30, 255);
@@ -103,7 +104,7 @@ public static class Menu
         bool over = GUI.enabled && rect.Contains(Event.current.mousePosition);
         var color = enabled ? tint : (Color)new Color32(59, 76, 86, 255);
         if (over) color = Color.Lerp(color, GUIUtility.hotControl != 0 ? Ink : Color.white, .22f);
-        Fill(rect, color, 12);
+        Fill(rect, color, ButtonRadius);
         Text(rect, value, 22, enabled ? Ink : Soft, true, TextAnchor.MiddleCenter);
         bool hit = GUI.Button(rect, GUIContent.none, GUIStyle.none);
         GUI.enabled = previous;
@@ -117,7 +118,7 @@ public static class Menu
 #endif
         bool active = lanTab == local;
         bool pressed = GUIUtility.hotControl != 0 && rect.Contains(Event.current.mousePosition);
-        Fill(rect, active ? Ice : pressed ? Slate : Ink, 11);
+        Fill(rect, active ? Ice : pressed ? Slate : Ink, ButtonRadius);
         Text(rect, name, 20, active ? Ink : Soft, true, TextAnchor.MiddleCenter);
         if (!GUI.Button(rect, GUIContent.none, GUIStyle.none) || active) return;
         GUI.FocusControl(null);
@@ -156,7 +157,7 @@ public static class Menu
         if (room == null)
         {
             bool unavailable = discovery != null && discovery.Unavailable;
-            Fill(join, Ink, 12);
+            Fill(join, Ink, ButtonRadius);
             Text(Net(98, 85, 450, 29), unavailable ? "Busca indisponível" : "Buscando salas no Wi-Fi…",
                 20, unavailable ? Coral : Soft, true, TextAnchor.MiddleCenter);
             Text(Net(98, 114, 450, 28), "Você também pode entrar pelo IP", 17, Soft, false, TextAnchor.MiddleCenter);
@@ -285,8 +286,8 @@ public static class Menu
                 "Passos — Meshy • Quick Walk e Casual Walk\n" +
                 "Modelos CC BY 4.0 adaptados a um esqueleto comum.\n\n" +
                 "Universal Animation Library — Quaternius (CC0)\nGlock-17 — rg.royalgaming1 via Meshy (CC0)",21,Soft);
-            if (Button(portrait ? Box(48,936,368,86) : Box(54,452,310,74),privacy ? "POLÍTICA DO GOOGLE" : "FONTES",true,Ice))
-                Application.OpenURL(privacy ? "https://policies.google.com/privacy?hl=pt-BR" :
+            if (Button(portrait ? Box(48,936,368,86) : Box(54,452,310,74),privacy ? "POLÍTICA DO JOGO" : "FONTES",true,Ice))
+                Application.OpenURL(privacy ? "https://www.dingous.com.br/Games/CapivaraWorld/first-shoot-ar-privacidade.html" :
                     "https://github.com/cktang88/3d-fps/blob/a419182a64e71af864233a0122cf9914eec34ec0/README.md#credits--licences");
             if (Button(portrait ? Box(430,936,216,86) : Box(384,452,272,74),privacy ? "ARCORE" : "CC BY 4.0",true,Ice))
                 Application.OpenURL(privacy ? "https://support.google.com/ar?p=how-google-play-services-for-ar-handles-your-data" :
@@ -426,7 +427,7 @@ public static class Menu
 #endif
         bool hover = bounds.Contains(Event.current.mousePosition);
         bool pressed = hover && GUIUtility.hotControl != 0;
-        Fill(bounds, pressed ? Slate : hover ? Color.Lerp(Card,Slate,.45f) : Card,18);
+        Fill(bounds, pressed ? Slate : hover ? Color.Lerp(Card,Slate,.45f) : Card,22);
         Fill(Box(x+18,y+height*.5f-29,58,58),tint,14);
         Text(Box(x+18,y+height*.5f-29,58,58),number,22,Ink,true,TextAnchor.MiddleCenter);
         Text(Box(x+94,y+height*.10f,width-156,height*.42f),name,30,Color.white,true);

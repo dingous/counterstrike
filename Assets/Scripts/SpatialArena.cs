@@ -152,9 +152,10 @@ public sealed partial class Arena
             for(int i=0;i<10;i++)
             {
                 int digit=(i+1)%10;
+                bool allowed=pairingCode.Length<6 && (digit!=0 || pairingCode.Length>0);
                 if(Button(new Rect(l.Safe.center.x+((i%5)*92-226)*scale,
-                    l.Safe.center.y+(i/5*88-101)*scale,84*scale,78*scale),digit.ToString(),Color.white,Dark,24)
-                    && pairingCode.Length<6) pairingCode+=digit;
+                    l.Safe.center.y+(i/5*88-101)*scale,84*scale,78*scale),digit.ToString(),allowed ? Color.white : Color.gray,Dark,24)
+                    && allowed) pairingCode+=digit;
             }
             if (Button(l.Center(446,52,103),"APAGAR",Dark,Color.white) && pairingCode.Length>0)
                 pairingCode=pairingCode.Substring(0,pairingCode.Length-1);

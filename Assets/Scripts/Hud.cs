@@ -22,7 +22,7 @@ public sealed partial class Arena
         GUI.Label(rect, text, type);
     }
 
-    bool Button(Rect rect, string text, Color fill, Color ink, int size = 20, float radius = 12)
+    bool Button(Rect rect, string text, Color fill, Color ink, int size = 20, float radius = Menu.ButtonRadius)
     {
         if (rect.Contains(Event.current.mousePosition) && GUIUtility.hotControl != 0)
             fill = Color.Lerp(fill, Color.white, .35f);

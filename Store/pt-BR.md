@@ -12,11 +12,17 @@ Treine contra três soldados virtuais ou abra uma sala no Wi-Fi para jogar com a
 
 O carregador tem 17 disparos. Toque no contador para recarregar antes que a munição acabe. A mira fica ciano quando o anfitrião confirma o acerto. Quem sofreu o dano vê quem acertou e quanto perdeu de vida.
 
-Na aba Online, compartilhe o código de seis dígitos da sala ou escolha Partida rápida para encontrar outros jogadores. No Wi-Fi local, escolha uma das salas detectadas em uma rede privada de confiança. Cada celular tem sua própria arena virtual. O jogo não detecta pessoas nem exige que os jogadores apontem os celulares uns para os outros.
+Em Online, compartilhe o código de seis dígitos da sala ou escolha Partida rápida para encontrar outros jogadores. No Cooperativo online, de dois a seis aliados enfrentam três ondas de bots. As paredes da casa não interferem nas disputas online.
+
+No Presencial Beta, dois jogadores na mesma rede Wi-Fi privada marcam os mesmos pontos no chão, separados por 1 a 3 metros. Os dois aparelhos precisam de ARCore Depth. Use apenas uma rede de confiança, pois a conexão local não é criptografada. O jogo não detecta pessoas. Mire somente nos drones virtuais.
 
 Mostre o piso para ajustar a altura dos soldados. Procure uma segunda pistola em uma superfície livre. Em aparelhos compatíveis com ARCore Depth, use a mira laser para medir distâncias e treine contra bots que usam obstáculos reais como cobertura no AR HARD.
 
 Requer câmera e aparelho compatível com Google Play Services para RA (ARCore). Jogue em local livre e iluminado. Fique parado e mire somente nos alvos virtuais.
+
+## Notas da versão 0.4.0
+
+Jogue no mesmo ambiente com o Presencial Beta. Use Wi-Fi privado e ARCore Depth nos dois celulares, entre com PIN e marque os mesmos pontos A e B no chão. Mire apenas nos drones virtuais. No Cooperativo online, reúna de 2 a 6 aliados para enfrentar três ondas de bots sem fogo amigo. O menu agora separa as experiências e os botões ganharam cantos mais arredondados.
 
 ## Notas da versão 0.3.0
 
