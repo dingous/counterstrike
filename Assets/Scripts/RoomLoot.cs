@@ -247,11 +247,16 @@ public sealed partial class Arena
         if (!Button(action,"PEGAR  •  GLOCK 17",Cyan,Dark)) return;
 #if UNITY_ANDROID && !UNITY_EDITOR
         if (!CanCollect || !FollowSurface(selected)) return;
+        EquipSecondPistol();
+#endif
+    }
+
+    void EquipSecondPistol()
+    {
         if (!offhand) offhand = Actors.Weapon(view.Cam, true);
         Dual = true;
         effects.Pickup();
         HidePickups();
         UpdateLoot();
-#endif
     }
 }

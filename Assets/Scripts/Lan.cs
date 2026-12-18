@@ -173,6 +173,11 @@ public sealed class Lan : IDisposable
     public int AcceptedSeq { get; internal set; }
     public bool OpponentLeft => host && peers.Count == 0;
 
+    // Extra session proof is scoped to a single Wi-Fi duel on a trusted LAN.
+    // A previously paired endpoint must keep presenting it, including after loss.
+    readonly byte[] proof = Guid.NewGuid().ToByteArray();
+    byte[] boundProof;
+    bool paired;
     readonly int pin;
     public Lan(string hostIp, int pin = 0)
     {
@@ -256,7 +261,17 @@ public sealed class Lan : IDisposable
                     continue;
                 }
                 if (pin!=0 && !LocalAddress(((IPEndPoint)sender).Address)) continue;
-                if (!input.Read(count, command,false,pin)) continue;
+                bool signed = game.duel && count == 80;
+                if (!input.Read(signed ? 64 : count, command,false,pin)) continue;
+                if (game.duel && boundProof != null &&
+                    (!signed || !input.bytes.AsSpan(64,16).SequenceEqual(boundProof))) continue;
+                if (game.duel && game.duelPaused && boundProof == null) continue;
+                if (game.duel && signed && command.shotTick == int.MinValue && boundProof != null)
+                {
+                    foreach (var pair in peers)
+                        if (pair.Value.address.Equals(sender)) game.LeavePlayer(pair.Key);
+                    continue;
+                }
                 if (game.Over && game.duel)
                 {
                     // An invitation is scoped to the endpoint of this opponent.
@@ -275,11 +290,16 @@ public sealed class Lan : IDisposable
                 }
                 if (command.shotTick < 0) continue; // Delayed replay acceptance.
                 int id = Identify((IPEndPoint)sender, game.duel || game.spatial);
-                if (id >= 0) game.Apply(id, command);
+                if (id >= 0)
+                {
+                    if (signed && boundProof == null) boundProof = input.bytes.AsSpan(64,16).ToArray();
+                    game.Apply(id, command);
+                }
             }
             else if (input.Read(count, spare, game.tick,pin))
             {
                 (game, spare) = (spare, game);
+                paired = game.duel && (paired || input.SupportsProof);
                 ReplayOffer = input.Offer;
                 lastUpdate = UnityEngine.Time.time;
             }
@@ -304,6 +324,7 @@ public sealed class Lan : IDisposable
         if (AcceptOffer && ReplayOffer > 0) command.shotTick = -ReplayOffer;
         int length = output.Write(command,false,pin);
         command.shotTick = tick;
+        if (paired) { proof.CopyTo(output.bytes,length); length += proof.Length; }
         Transmit(null, length);
     }
 
@@ -312,7 +333,7 @@ public sealed class Lan : IDisposable
         if (disposed || !host) return;
         game.Record();
         if (peers.Count == 0) return;
-        int length = output.Write(game, ReplayOffer,pin);
+        int length = output.Write(game, ReplayOffer,pin,proof:true);
         foreach (var p in game.players)
         {
             if (p.id <= 0 || !peers.TryGetValue(p.id, out var peer)) continue;
@@ -326,6 +347,11 @@ public sealed class Lan : IDisposable
     public void Dispose()
     {
         if (disposed) return;
+        if (paired && !host)
+        {
+            AcceptOffer = false;
+            Send(new Command { seq = int.MaxValue, shotTick = int.MinValue });
+        }
         disposed = true;
         socket.Dispose();
         peers.Clear();

@@ -256,6 +256,19 @@ def frames(armed, walk=None, direction=0):
         if walk is not None:
             for side in ('Left','Right'):
                 retarget(body,side,walk,key,direction)
+        if direction:
+            # Mirror the shoulder tilt of the armed Meshy take into the step.
+            # Apply one rigid rotation to the flattened upper body, including both hands.
+            sample = armed[key-13] if key < 12 else armed[key-12]
+            shoulder = sample[1]-sample[4]
+            angle = -direction*min(.12,abs(np.arctan2(shoulder[1],np.linalg.norm(shoulder[[0,2]]))))
+            angle *= np.sin(np.pi*phase)**2
+            c,s = np.cos(angle),np.sin(angle)
+            lean = np.array([[c,-s,0],[s,c,0],[0,0,1]])
+            torso = body[base.names.index('Spine'):base.names.index('LeftUpLeg')]
+            pivot = torso[0,:3,3].copy()
+            torso[:,:3,:3] = lean @ torso[:,:3,:3]
+            torso[:,:3,3] = (torso[:,:3,3]-pivot) @ lean.T + pivot
         # Flatten the hierarchy and rebase the rotations at the bind pivots.
         world=body.copy()
         world[:,:3,:3]=(body@base.inv)[:,:3,:3]

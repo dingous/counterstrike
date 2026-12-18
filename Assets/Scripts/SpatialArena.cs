@@ -32,16 +32,16 @@ public partial class Match
         p.pos=c.lean;
         p.sight=c.sight;
         bool shot=c.trigger>p.trigger, reload=c.magazine>p.magazine;
-        p.trigger=c.trigger;
-        p.magazine=c.magazine;
+        if (shot) p.trigger=c.trigger;
+        if (reload) p.magazine=c.magazine;
         if (!Aligned || p.hp<=0 || p.life!=c.life || p.reload>0) return;
         var target=players[0]==p ? players[1] : players[0];
         if (Time.time-target.seen>.45f) return;
-        if (reload && p.ammo<17) { p.reload=1.4f; dirty=true; return; }
+        if (reload && p.ammo<17) { p.reload=1.4f; dirty=true; }
         if (!shot || p.cooldown>0 || p.ammo<=0 || p.life!=c.shotLife ||
             Mathf.Abs(c.aim.sqrMagnitude-1)>.01f || (c.shotLean-c.lean).sqrMagnitude>.09f) return;
         p.shots++; p.cooldown=.21f; dirty=true;
-        if (--p.ammo==0) p.reload=1.4f;
+        if (--p.ammo==0 || reload) p.reload=1.4f;
         if (target.hp<=0 || c.shotRange<=0 || c.sight!=1) return;
         var owner=target.pos;
         if (id!=0)

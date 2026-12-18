@@ -8,6 +8,25 @@ public sealed partial class Arena
     GUIStyle type;
     float scale;
     readonly EcoView ecoView = new EcoView();
+    float fireFeedbackUntil;
+    string attackSide;
+
+    // Use the known virtual attacker when the damage is received. Do not
+    // track it afterwards, or expose the position of an occluded opponent.
+    string DamageDirection(int id)
+    {
+        var enemy = game.Find(id);
+        if (enemy == null || !actors.TryGetValue(id,out var actor) || !actor.gameObject.activeInHierarchy ||
+            (game.cover != null && !game.cover.Visible(enemy))) return null;
+        var lens = view.Cam.transform;
+        var delta = Vector3.ProjectOnPlane(actor.position-lens.position,Vector3.up);
+        var forward = Vector3.ProjectOnPlane(lens.forward,Vector3.up);
+        if (delta.sqrMagnitude < .01f || forward.sqrMagnitude < .01f) return null;
+        float angle = Vector3.SignedAngle(forward,delta,Vector3.up);
+        if (Mathf.Abs(angle) < 45) return "FRENTE";
+        if (Mathf.Abs(angle) > 135) return "ATRÁS";
+        return angle < 0 ? "< ESQUERDA" : "DIREITA >";
+    }
 
     void Panel(Rect rect, Color color, float radius = 12)
     {
@@ -89,7 +108,8 @@ public sealed partial class Arena
         float elapsed = Time.unscaledTime - deathStart;
         bool dying = me != null && me.hp == 0 && (!game.Over || elapsed < Pilot.ReturnDelay);
         float death = dying ? Mathf.Clamp(elapsed / Pilot.ReturnDelay,.001f,1) : 0;
-        ImpactFX.Draw(blood ? death : 0, blood ? Mathf.Max(0, (hurt-.5f)/.45f) : 0,
+        ImpactFX.Draw(blood && !reduceMotion ? death : 0,
+            !blood ? 0 : reduceMotion ? (hurt>0 ? .22f : 0) : Mathf.Max(0, (hurt-.5f)/.45f),
             reduceMotion ? 0 : kick, view.Cam, LeftShot ? offhand : weapon);
         if (Button(layout.Music,music ? "MÚSICA ON" : "MÚSICA OFF",Dark,Color.white,17))
         {
@@ -102,6 +122,7 @@ public sealed partial class Arena
             Leave();
             return;
         }
+        if (game.duel && !dying && DrawDuelOverlay(layout)) return;
         var eco = game.eco;
         var coop = game.coop;
         if (eco?.done == true) { DrawEcoResult(layout,eco); return; }
@@ -145,7 +166,6 @@ public sealed partial class Arena
             int row = 0;
             foreach (var p in game.players)
                 Caption(Center(390,28,-106+row++*28),$"{p.Name}{(p == me ? "   (você)" : "")}     /     {p.score} de 5",20,p==me ? Cyan : Color.white);
-            if (game.duel) DrawReplay(layout);
             if (Button(Center(320,58,155),"VOLTAR AO MENU",Cyan,Dark)) Leave();
             return;
         }
@@ -224,27 +244,35 @@ public sealed partial class Arena
             Panel(new Rect(vitals.x+12*s,vitals.yMax-12*s,(vitals.width-24*s)*hp/100f,5*s),hp<=34 ? Red : Cyan,2);
         }
         var ammo = layout.Ammo;
-        if (Button(ammo,me.reload>0 ? "RECARREGANDO" : $"{me.ammo} / 17\nRECARREGAR",Dark,Cyan,18)) Reload();
+        string ammoLabel = me.reload>0 ? "RECARREGANDO" :
+            Dual ? $"{me.ammo} / 17  •  DUPLA\nRECARREGAR" : $"{me.ammo} / 17\nRECARREGAR";
+        if (Button(ammo,ammoLabel,Dark,Cyan,18)) Reload();
         var fire = layout.Fire;
-        Panel(fire,me.reload>0 ? Color.gray : kick>0 ? Color.white : Red,fire.width/(2*s));
-        Caption(fire,"TIRO",29,Dark);
+        bool feedback = Time.unscaledTime < fireFeedbackUntil;
+        Panel(fire,me.reload>0 ? Color.gray : !reduceMotion && feedback ? Color.white : Red,fire.width/(2*s));
+        Caption(fire,feedback ? "• TIRO •" : "TIRO",feedback ? 25 : 29,Dark);
         if (Event.current.type == EventType.MouseDown && Event.current.button == 0 &&
             (Event.current.mousePosition-fire.center).sqrMagnitude <= fire.width*fire.width*.25f)
         {
+            int previous = input.trigger;
             Fire();
+            if (input.trigger != previous) fireFeedbackUntil = Time.unscaledTime + .16f;
             Event.current.Use();
         }
         bool blocked = game.spatial && Time.unscaledTime < spatialBlockedUntil ||
             game.cover != null && game.cover.BlockedUntil > Time.unscaledTime;
-        if (blocked)
+        string notice = input?.ActionNotice;
+        if (blocked || !string.IsNullOrEmpty(notice))
         {
-            Panel(Center(240,36,-54),Dark);
-            Caption(Center(240,36,-54),game.spatial ? "COBERTURA" : "TIRO BLOQUEADO",18,Red);
+            var message = Center(400,40,-86);
+            Panel(message,Dark);
+            Caption(message,!string.IsNullOrEmpty(notice) ? notice :
+                game.spatial ? "COBERTURA" : "TIRO BLOQUEADO",18,Red);
         }
         Color reticle = blocked ? Red : marker>0 ? Cyan : Color.white;
         for (int i=0; i<4; i++)
         {
-            Vector2 delta = (i % 2 == 0 ? Vector2.right : Vector2.up) * ((i<2 ? 1 : -1)*(11+kick*9)*s);
+            Vector2 delta = (i % 2 == 0 ? Vector2.right : Vector2.up) * ((i<2 ? 1 : -1)*(11+(reduceMotion ? 0 : kick*9))*s);
             var bar = new Rect(0,0,(i%2==0 ? 10 : 3)*s,(i%2==0 ? 3 : 10)*s);
             bar.center = new Vector2(x,y);
             bar.position += delta;
@@ -260,9 +288,14 @@ public sealed partial class Arena
         }
         if (hurt>0)
         {
-            var banner = Center(350,40,110);
+            var banner = Center(410,40,110);
             Panel(banner,Dark);
-            Caption(banner,damageText,19,Red);
+            if (attackSide == null) Caption(banner,damageText,19,Red);
+            else
+            {
+                Caption(new Rect(banner.x,banner.y,282*s,banner.height),damageText,17,Red);
+                Caption(new Rect(banner.x+282*s,banner.y,128*s,banner.height),attackSide,16,Color.white);
+            }
         }
         if (eco == null) DrawLoot(layout);
     }

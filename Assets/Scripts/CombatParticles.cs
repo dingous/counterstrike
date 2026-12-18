@@ -33,14 +33,17 @@ public sealed partial class Arena
         {
             observedRound = input;
             observedTrigger = input.trigger;
+            attackSide = null;
+            fireFeedbackUntil = 0;
             System.Array.Clear(observed, 0, observed.Length);
-            sparks ??= new SparkBatch(view.Cam);
-            sparks.Clear();
+            if (!reduceMotion) sparks ??= new SparkBatch(view.Cam);
+            sparks?.Clear();
         }
+        bool particles = !reduceMotion && sparks != null && sparks.Available;
         if (observedTrigger != input.trigger)
         {
             observedTrigger = input.trigger;
-            if (sparks.Available && weapon.gameObject.activeInHierarchy)
+            if (particles && weapon.gameObject.activeInHierarchy)
                 sparks.Muzzle((LeftShot ? offhand : weapon).GetChild(0).position, true);
         }
         foreach (var player in game.players)
@@ -53,13 +56,14 @@ public sealed partial class Arena
             if (!shot && !hit) continue;
             if (player.id == game.you)
             {
-                if (hit && sparks.Available) sparks.Wound();
+                if (hit) attackSide = DamageDirection(player.attacker);
+                if (hit && blood && particles) sparks.Wound();
                 continue;
             }
             if (!actors.TryGetValue(player.id, out var actor)) continue;
             if (game.spatial && !actor.gameObject.activeInHierarchy) continue;
             if (shot && hp > 0) effects.Remote(player, actor.position);
-            if (!sparks.Available) continue;
+            if (!particles) continue;
             if (game.cover != null && !game.cover.Visible(player) && !(hit && player.attacker == game.you))
                 continue;
             bool soldier = player.id < 0;
@@ -91,7 +95,7 @@ public sealed partial class Arena
                     sparks.Hit(contact, player.hp == 0);
             }
         }
-        if (sparks.Available) sparks.UpdateMesh();
+        if (particles) sparks.UpdateMesh();
     }
 
     void OnDisable()

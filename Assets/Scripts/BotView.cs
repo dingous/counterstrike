@@ -7,7 +7,7 @@ public sealed class BotView : MonoBehaviour
     static readonly int Tint = Shader.PropertyToID("_Tint");
     static Material uniform;
     Animation motion;
-    Transform pistol, hand;
+    Transform pistol, hand, support;
     GameObject flash;
     int shots;
     float kick, lastStep;
@@ -60,6 +60,7 @@ public sealed class BotView : MonoBehaviour
         // The pistol is a separate renderer. With render-based animation
         // culling its attachment can still read the T-pose on camera entry.
         bot.motion.cullingType = AnimationCullingType.AlwaysAnimate;
+        bot.support = bones[11];
         bot.hand = bones[40]; // RightHand in the shared soldier skeleton.
         bot.pistol = Actors.Sidearm(model);
         bot.flash = bot.pistol.GetChild(0).gameObject;
@@ -69,14 +70,14 @@ public sealed class BotView : MonoBehaviour
 
     void OnDisable() { playing = null; kick = 0; }
 
-    public void Display(Pilot p, Vector3 observer, Quaternion arenaToWorld, bool patrol)
+    public void Display(Pilot p, Vector3 observer, Quaternion arenaToWorld, bool patrol, bool peek=false)
     {
         Vector3 delta = Vector3.ProjectOnPlane(observer-transform.position,Vector3.up);
         Vector3 travel = Vector3.ProjectOnPlane(arenaToWorld * (p.pos - previous),Vector3.up);
         bool walking = patrol && travel.sqrMagnitude > .000001f && travel.sqrMagnitude < .1f;
         if (delta.sqrMagnitude > .001f)
         {
-            var facing = Quaternion.LookRotation(walking ? travel : delta);
+            var facing = Quaternion.LookRotation(walking && !peek ? travel : delta);
             transform.rotation = patrol && playing != null ?
                 Quaternion.RotateTowards(transform.rotation, facing, 480 * Time.deltaTime) : facing;
         }
@@ -87,7 +88,7 @@ public sealed class BotView : MonoBehaviour
         if (moving) lastStep = Time.unscaledTime;
         if (playing == null || moving || Time.unscaledTime - lastStep > .12f)
         {
-            string clip = !moving ? "Aim" : walking ? "Forward" : step>0 ? "Right" : "Left";
+            string clip = !moving ? "Aim" : walking && !peek ? "Forward" : step>0 ? "Right" : "Left";
             if (clip != playing)
             {
                 if (playing == null) motion.Play(clip);
@@ -106,7 +107,9 @@ public sealed class BotView : MonoBehaviour
     {
         // The same grip anchor as Tools/pack_bots.py. Recoil pivots around
         // the wrist instead of translating the gun out of the hand.
-        var rotation = Quaternion.Euler(-8*kick,0,0);
+        var span = support.localPosition-hand.localPosition;
+        float roll = Mathf.Atan2(-span.y,-span.x)*Mathf.Rad2Deg - Mathf.Atan2(.028f,.066f)*Mathf.Rad2Deg;
+        var rotation = Quaternion.AngleAxis(Mathf.Clamp(roll,-8,8),Vector3.forward) * Quaternion.Euler(-8*kick,0,0);
         var anchor = new Vector3(.015f,-.082f,-.139f);
         pistol.SetLocalPositionAndRotation(hand.localPosition - rotation*anchor, rotation);
         flash.SetActive(kick>.7f);

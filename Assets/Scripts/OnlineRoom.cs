@@ -170,7 +170,8 @@ public sealed class OnlineRoom : IDisposable
         await ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", stop);
     }
 
-    // Commands repeat the last trigger. Replacing a waiting frame avoids a growing lag queue.
+    // Command.Ordered repeats the oldest outstanding action even when a
+    // newer pose supersedes the pending frame. Snapshots remain replaceable.
     void Queue(int length)
     {
         if (!connected || closing) return;
@@ -208,8 +209,8 @@ public sealed class OnlineRoom : IDisposable
                     OpponentLeft = true;
                 if (Id == 0 && item.id > 0 && !game.Over)
                 {
-                    var player = game.Find(item.id);
-                    if (player != null) game.players.Remove(player);
+                    game.LeavePlayer(item.id);
+                    if (game.abandoned) OpponentLeft = true;
                 }
                 continue;
             }

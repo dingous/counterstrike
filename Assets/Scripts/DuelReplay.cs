@@ -32,7 +32,7 @@ public sealed partial class Arena
 
     void RequestReplay()
     {
-        if (game == null || !game.duel || !game.Over || replayWanted || PartnerGone ||
+        if (game == null || game.abandoned || !game.duel || !game.Over || replayWanted || PartnerGone ||
             replayError != null || game.players.Count != 2) return;
         replayWanted = true;
         replayDeadline = Time.unscaledTime + 60f;
@@ -87,6 +87,7 @@ public sealed partial class Arena
         CloseLoot();
         effects.Stop();
         defeat.Stop();
+        ResetDuelLog();
         game = next;
         input = new Command { seq = lan != null ? input.seq : 1 };
         kick = marker = hurt = nextSync = nextFire = hits = taken = 0;

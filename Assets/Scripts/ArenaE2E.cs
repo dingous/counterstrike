@@ -309,8 +309,27 @@ public sealed partial class Arena
         int finalTrigger = peer.input.trigger;
         peer.Fire();
         Check(peer.input.trigger==finalTrigger,"X1 winner cannot shoot after the match");
+        Check(exchangeCount>0 && peer.exchangeCount>0,"both clients retain confirmed events");
         foreach (var step in ReplayScenario("LAN")) yield return step;
+        game.Find(0).score=4;
+        game.Find(1).score=2;
+        peer.enabled=false;
+        yield return new WaitForSeconds(1.8f);
+        Check(DuelWaiting && !CanPlay,"LAN pauses when peer stops sending");
+        using (var stranger=new Lan("127.0.0.1"))
+        {
+            stranger.Send(new Command{seq=1});
+            yield return new WaitForSeconds(.15f);
+            Check(DuelWaiting && game.players.Count==2,"third client cannot claim reserved seat");
+        }
+        peer.enabled=true;
+        yield return new WaitForSeconds(.6f);
+        Check(!DuelWaiting && !peer.DuelWaiting && peer.game.Find(0).score==4 && peer.game.Find(1).score==2,
+            "paired LAN session restores 4-2");
         peer.Leave();
+        yield return new WaitForSeconds(.3f);
+        Check(game.Over && game.abandoned && game.Join(2)==null && game.Find(0).score==4,
+            "explicit departure closes a 4-2 duel");
         Leave();
         yield return null;
         Check(game==null && peer.game==null && actors.Count==0 && peer.actors.Count==0,
@@ -508,6 +527,32 @@ public sealed partial class Arena
         Check(!view.Room.Running && game==null && bots.Count==0, "AR HARD returns to menu");
     }
 
+    void CheckDuelRules()
+    {
+        var m = new Match { duel = true };
+        var a = m.Join(0);
+        var b = m.Join(1);
+        a.score=4;
+        b.score=2;
+        b.seen=Time.time-2;
+        m.CheckGuest(Time.time,false);
+        Check(m.duelPaused && m.Join(2)==null,"lost connection reserves duel seat");
+        m.Apply(1,new Command { seq=1,trigger=1,aim=Vector3.forward });
+        Check(b.shots==0 && a.hp==100,"no damage while reconnecting");
+        m.CheckGuest(Time.time,false);
+        Check(!m.duelPaused && b.score==2 && a.score==4,"same guest resumes score");
+        m.CheckGuest(Time.time+7,false);
+        Check(m.Over && m.abandoned && m.Join(2)==null,"expired seat cannot inherit score");
+        var packet=new Packet();
+        m.Record();
+        int n=packet.Write(m);
+        packet.Recipient(1);
+        var copy=new Match();
+        Check(packet.Read(n,copy,0) && copy.abandoned && copy.winner==0,"abandonment mirrored");
+        var fresh=new Match {duel=true};
+        Check(fresh.Join(0).score==0 && fresh.Join(2).score==0,"new duel resets both scores");
+    }
+
     IEnumerator Scenarios()
     {
         yield return null;
@@ -515,6 +560,9 @@ public sealed partial class Arena
               Resources.Load<Texture2D>("FirstShootAR"),"scene boot and menu");
         Check(defeat.clip && Mathf.Abs(defeat.clip.length-2.25f)<.01f &&
               Resources.Load<Shader>("Impact"),"death assets loaded, listener paused");
+        CheckHouseMap05();
+        CheckDuelRules();
+        CheckOrderedActions();
         Begin(0,null);
         yield return new WaitForSeconds(.3f);
         Check(game.players.Count==4 && bots.Count==3 && weapon.gameObject.activeSelf,"training spawns three bots and Glock");
@@ -535,6 +583,14 @@ public sealed partial class Arena
         Check(scouts==1,"two distinct soldier meshes");
         CheckFirstPersonGrip();
         CaptureBots();
+        EquipSecondPistol();
+        Check(Dual && offhand.gameObject.activeInHierarchy &&
+              !weapon.Find("SupportHand").gameObject.activeSelf,"second Glock hides support");
+        CloseLoot();
+        yield return null;
+        Check(!Dual && !offhand.gameObject.activeSelf && weapon.Find("SupportHand").gameObject.activeSelf,
+            "leaving dual restores grip");
+
         var cam = view.Cam.transform;
         cam.rotation = Quaternion.Euler(-60,0,0);
         Fire(); Fire();

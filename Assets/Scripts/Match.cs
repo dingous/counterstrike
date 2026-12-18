@@ -24,7 +24,7 @@ public class Pilot
 }
 
 [Serializable]
-public class Command
+public partial class Command
 {
     public bool paused;
     public float baseline, shotRange;
@@ -72,7 +72,7 @@ public partial class Match
     public Pilot Join(int id)
     {
         if (spatial && (id<0 || players.Count>=2)) return null;
-        if (duel && (id < 0 || players.Count >= 2)) return null;
+        if (duel && (Over || id < 0 || players.Count >= 2)) return null;
         if (coop != null && !Coop.CanJoin(this,id)) return null;
         foreach (var slot in order)
         {
@@ -95,14 +95,16 @@ public partial class Match
         p.seen = coop!=null && cmd.paused ? float.NegativeInfinity : Time.time;
         p.seq = cmd.seq;
         bool fire = cmd.trigger > p.trigger, load = cmd.magazine > p.magazine;
-        p.trigger = cmd.trigger;
-        p.magazine = cmd.magazine;
+        if (fire) p.trigger = cmd.trigger;
+        if (load) p.magazine = cmd.magazine;
+        if (duelPaused) return;
         if (p.hp <= 0 || cmd.life != p.life || coop!=null && cmd.paused) return;
         p.pos = p.Home + p.Facing * Vector3.ClampMagnitude(cmd.lean, .42f);
         if (p.reload > 0 || coop?.waiting == true) return;
-        if (load && p.ammo < 17) { p.reload = 1.4f; dirty = true; }
-        else if (fire && cmd.shotLife == p.life && p.cooldown <= 0 && p.ammo > 0 &&
-            cmd.shotLean.sqrMagnitude <= (cover != null && id == 0 ? 1024f : .177f) && Mathf.Abs(cmd.aim.sqrMagnitude - 1) < .01f)
+        // A local frame or legacy sender can coalesce both actions. Resolve
+        // the single captured ray before the reload. Never infer missing rays.
+        if (fire && cmd.shotLife == p.life && p.cooldown <= 0 && p.ammo > 0 &&
+            cmd.shotLean.sqrMagnitude <= (cover != null && id == 0 ? float.MaxValue : .177f) && Mathf.Abs(cmd.aim.sqrMagnitude - 1) < .01f)
         {
             dirty = true;
             p.shots++;
@@ -149,6 +151,7 @@ public partial class Match
             }
             if (victim != null && (cover == null || !cover.Blocks(nearest))) Damage(p, victim, 34);
         }
+        if (load && p.ammo < 17 && p.reload <= 0) { p.reload = 1.4f; dirty = true; }
     }
 
     // The 1.80 m avatar turns only in yaw. Its origin is at eye level,
@@ -199,7 +202,7 @@ public partial class Match
         for (int i = players.Count - 1; i >= 0; i--)
         {
             var p = players[i];
-            if (!online && p.id > 0 && Time.time - p.seen > 6)
+            if (!online && !duel && p.id > 0 && Time.time - p.seen > 6)
             {
                 players.RemoveAt(i);
                 lan?.Forget(p.id);

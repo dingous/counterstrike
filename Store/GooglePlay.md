@@ -1,6 +1,31 @@
 # First Shoot AR no Google Play
 
+## Versão 0.5.0 (código 5) · 18 de dezembro de 2026
+
+O [Play Console](https://play.google.com/console/) confirmou uma mudança enviada para revisão, com verificações rápidas em andamento. O lançamento abrange 100% do teste fechado Alpha após aprovação. A versão 5 ainda não tinha disponibilidade confirmada. O Console exibiu o anexo dos símbolos nativos e um aviso sobre a ausência do arquivo de desofuscação R8/ProGuard. A compatibilidade permaneceu em 1.815 telefones e 234 tablets, sem perdas.
+
+O pacote local `Build/FirstShootAR-5.aab` foi validado pelo bundletool. O identificador é `br.com.dingous.arenaar`, com SDK de destino 36 e a mesma chave de envio da versão 1. Os identificadores das bibliotecas ARM64 libil2cpp e libunity conferem com os arquivos de depuração.
+
+- AAB SHA-256 `A9504F207AF1FB6632C3E76769739770F5B7EBDDC1C73630F52512678401FFAA`
+- Símbolos SHA-256 `B485D1F183F342DD1907979ADD4E29787A6B83E043B86C6B9EDE3E0CBBACBC7C`
+
+### Validação
+
+O E2E no Unity passou nas 182 verificações com áudio desativado, controladores simulados e salas privadas online. Resultados locais em `Build/E2E-5/checks.txt` e capturas em `Build/E2E-5`.
+
+| Risco na 0.4.0 | Alteração e verificação na 0.5.0 | Limite |
+| --- | --- | --- |
+| Uma recarga ou a próxima mira podia substituir uma ação pendente | Fila limitada por vida, ordem de tiro e recarga, raios distintos e descarte no retorno. Simulação com 150 ms de ida e volta e 3% de perda em cada sentido sem dano duplicado | O ensaio de perda usa pacotes simulados. Falta repetir por modo em rede física e com o anfitrião invertido |
+| Um terceiro jogador podia herdar o placar | Interrompido o visitante no X1 por LAN em 4 × 2, o jogo pausou, rejeitou outro cliente e retomou em 4 × 2. A saída explícita encerrou o duelo. O modelo de partida também passou no teste de expiração | Conferir troca de rede e perda do anfitrião em dois Android |
+| Destino isolado e perda de piso em trajetos longos | Busca limitada às células alcançáveis e mapa móvel. Porta fechada, reabertura e corredor de 25 m com retorno passaram em simulação | Conferir móveis em movimento, desníveis e deriva de ARCore em casa |
+| Arma e mãos dos bots desalinhadas | Reaproveitada a animação armada do Meshy no passo lateral. O teste conferiu o pivô e o apoio da segunda mão em três bots | Falta observar todas as transições em aparelho |
+| Feedback e interrupções | Revisão dos últimos disparos, indicadores e redução de movimento. Os dois clientes retiveram eventos do duelo. Simulação cobriu perda de profundidade e troca da pose dupla | Faltam avaliação da revisão com jogadores, coleta física, toque, recortes, rotação e retomada no Android |
+
+Nenhum celular estava visível no ADB. Ficam sem medição as sessões térmicas de 15 minutos por perfil, tempo de quadro, alocações e custo de profundidade. O teste presencial usou coordenadas e profundidade simuladas.
+
 ## Versão 0.4.0 (código 4) · 18 de dezembro de 2026
+
+Na conferência seguinte, o Play Console mostrou a 0.4.0 disponível no teste fechado Alpha.
 
 O [Play Console](https://play.google.com/console/) confirmou uma mudança enviada para revisão no teste fechado Alpha, com distribuição a 100% da faixa após aprovação. A versão ficou em análise com verificações rápidas em andamento. O Console confirmou o anexo de símbolos nativos, 1.815 telefones e 234 tablets compatíveis, sem perda de dispositivos na comparação. O único aviso de validação foi a ausência de arquivo de desofuscação R8/ProGuard.
 

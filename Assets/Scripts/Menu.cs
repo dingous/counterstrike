@@ -283,7 +283,7 @@ public static class Menu
                 "O anfitrião controla a partida e confirma os acertos. No modo online, o Dingous retransmite movimentos, disparos e placar por conexões criptografadas (WSS).\n\n" +
                 "O Wi-Fi local exibe o IP da sala e não usa criptografia. No presencial, os celulares trocam posições relativas, distância A–B, visibilidade e dados de tiro, sem enviar o mapa. Use uma rede de confiança." :
                 "Military Soldier — BAMEN   /   Military Tactical Suit — DanlyVostok\n" +
-                "Passos — Meshy • Quick Walk e Casual Walk\n" +
+                "Meshy • Quick Walk, Casual Walk e Lower Weapon Look Raise\n" +
                 "Modelos CC BY 4.0 adaptados a um esqueleto comum.\n\n" +
                 "Universal Animation Library — Quaternius (CC0)\nGlock-17 — rg.royalgaming1 via Meshy (CC0)",21,Soft);
             if (Button(portrait ? Box(48,936,368,86) : Box(54,452,310,74),privacy ? "POLÍTICA DO JOGO" : "FONTES",true,Ice))
@@ -304,9 +304,9 @@ public static class Menu
         {
             Text(portrait ? Box(26,174,642,54) : Box(28,108,1064,40),
                 "ESCOLHA O MODO", 23, Color.white, true);
-            ModeTile(0, Page.Training, "01", "TREINO AR", "Bots, AR HARD e Operação Eco", Ice);
-            ModeTile(1, Page.Spatial, "02", "PRESENCIAL   •   BETA", "Duelo no mesmo espaço e Wi-Fi", Coral);
-            ModeTile(2, Page.Online, "03", "ONLINE", "Duelo 1x1, PvP livre e híbrido", Ice);
+            ModeTile(0, Page.Training, "01", "TREINO SOLO", "Bots, AR HARD e Operação Eco", Ice);
+            ModeTile(1, Page.Spatial, "02", "PRESENCIAL   •   BETA", "Mesmo local • Wi-Fi e ARCore Depth", Coral);
+            ModeTile(2, Page.Online, "03", "ONLINE", "À distância • 1x1, PvP e híbrido", Ice);
             ModeTile(3, Page.Coop, "04", "COOPERATIVO", "Online • 2 a 6 aliados contra bots", Coral);
             if (Button(portrait ? Box(24,912,646,80) : Box(24,427,454,76),
                 dual ? "EXPLORAR   •   GLOCK DUPLA EQUIPADA" : "EXPLORAR E PEGAR ARMAS",ready,Soft)) choice = 11;
@@ -316,17 +316,18 @@ public static class Menu
                 "PRIVACIDADE",true,Soft)) privacy = true;
             if (Button(portrait ? Box(481,1006,189,76) : Box(912,427,184,76),
                 "CRÉDITOS",true,Soft)) credits = true;
+            if (dual) guidance = "Glock dupla equipada. As mãos alternam os disparos e dividem 17 tiros por recarga.";
         }
         else
         {
             bool training = page == Page.Training, duel = page == Page.Duel, mixed = page == Page.Mixed;
             bool spatial = page == Page.Spatial, coop = page == Page.Coop, online = page == Page.Online;
             string name = spatial ? "PRESENCIAL" : coop ? "COOPERATIVO" : online ? "ONLINE" :
-                training ? "TREINO AR" : duel ? "DUELO 1x1" : mixed ? "HÍBRIDO" : "PVP LIVRE";
+                training ? "TREINO SOLO" : duel ? "DUELO 1x1" : mixed ? "HÍBRIDO" : "PVP LIVRE";
             string summary = training ? "Sozinho contra até 3 bots. O mapa é criado conforme você mostra o ambiente." :
                 spatial ? "Dois jogadores no mesmo espaço. Marquem os mesmos pontos A e B no chão, separados por 1 a 3 m." :
                 online ? "Joguem de casas diferentes na mesma arena virtual. As paredes da casa não bloqueiam os tiros." :
-                coop ? "De 2 a 6 aliados contra três ondas de bots. A equipe perde na quarta morte. Sem fogo amigo." :
+                coop ? "Internet e chão visível. De 2 a 6 aliados contra três ondas de bots. A equipe perde na quarta morte." :
                 duel ? "Só dois jogadores. Um cria a sala e o outro entra para o duelo." :
                 mixed ? "Até seis jogadores e dois bots. Mostre o chão para posicionar os bots." :
                 "Até oito jogadores, sem bots. Vença ao conseguir cinco eliminações.";
@@ -349,7 +350,7 @@ public static class Menu
             else if (training)
             {
                 if (Button(Net(24,14,598,62),"TREINO AUTOMÁTICO",ready,Ice)) choice = 0;
-                Text(Net(24,78,598,36),"Treino livre com ou sem profundidade.",20,Soft,false,TextAnchor.MiddleCenter);
+                Text(Net(24,78,598,36),"Sem profundidade, só o piso é detectado.",20,Soft,false,TextAnchor.MiddleCenter);
                 if (Button(Net(24,120,598,62),"OPERAÇÃO ECO   •   90 s",ready,Coral)) choice = 14;
                 Text(Net(24,184,598,36),"Proteja o transmissor com pulso e escudo.",20,Soft,false,TextAnchor.MiddleCenter);
                 if (Button(Net(24,226,598,62),"AR HARD",ready,Soft)) choice = 4;
@@ -370,7 +371,7 @@ public static class Menu
                 {
                     target = BrowseRooms(discovery,ready);
                     if (target != null) choice = spatial ? 16 : 2;
-                    guidance = spatial ? "Usem uma rede de confiança. Fiquem parados e mirem só no drone ao lado do rival." :
+                    guidance = spatial ? "Usem o mesmo Wi-Fi e PIN. Fiquem parados e mirem só no drone ao lado do rival." :
                         "Conectem os celulares à mesma rede Wi-Fi. Toque na sala encontrada ou digite o IP.";
                 }
                 else

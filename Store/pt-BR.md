@@ -20,6 +20,10 @@ Mostre o piso para ajustar a altura dos soldados. Procure uma segunda pistola em
 
 Requer câmera e aparelho compatível com Google Play Services para RA (ARCore). Jogue em local livre e iluminado. Fique parado e mire somente nos alvos virtuais.
 
+## Notas da versão 0.5.0
+
+Nos duelos, reveja os últimos disparos, o dano e a vida restante. Se a conexão cair, a vaga fica reservada por um período curto. Melhoramos a ordem dos tiros e da recarga. No AR HARD, os bots procuram caminhos livres e verificam a cobertura antes de atirar. O mapa acompanha o deslocamento entre cômodos. O menu explica os requisitos de cada modo e a opção de reduzir movimento suaviza os efeitos.
+
 ## Notas da versão 0.4.0
 
 Jogue no mesmo ambiente com o Presencial Beta. Use Wi-Fi privado e ARCore Depth nos dois celulares, entre com PIN e marque os mesmos pontos A e B no chão. Mire apenas nos drones virtuais. No Cooperativo online, reúna de 2 a 6 aliados para enfrentar três ondas de bots sem fogo amigo. Agora você vê as mãos e a recarga em primeira pessoa. Ajustamos a postura dos bots ao segurar a pistola, separamos os modos no menu e arredondamos os botões.

@@ -77,8 +77,11 @@ public sealed class Packet
     // Bit 30 marks an optional six-digit invitation in that field. Keep
     // winner, tick and the AFS2 layout intact for the relay and older clients.
     const int Invitation = 1 << 30;
+    const int Reconnecting = 1 << 29, Abandoned = 1 << 28;
+    public bool SupportsProof { get; private set; }
+    const int ProofFlag = 1 << 27;
     public int Offer { get; private set; }
-    public int Write(Match m, int offer = 0, int pin = 0)
+    public int Write(Match m, int offer = 0, int pin = 0, bool proof = false)
     {
         cursor = 0;
         Put(pin==0 ? Magic : LocalMagic); Put(0); Put(m.tick); Put(m.winner); Put(m.players.Count);
@@ -96,6 +99,9 @@ public sealed class Packet
             {
                 if (m.Over && offer >= 100000 && offer <= 999999)
                     trigger = Invitation | offer;
+                if (proof && !m.Over) trigger |= ProofFlag;
+                if (m.abandoned) trigger = Abandoned;
+                else if (!m.Over && m.duelPaused) trigger |= Reconnecting;
                 trigger |= int.MinValue;
             }
             Put(trigger);
@@ -122,7 +128,8 @@ public sealed class Packet
         while (m.players.Count < count) m.players.Add(new Pilot());
         if (m.players.Count > count) m.players.RemoveRange(count,m.players.Count-count);
         int stations = 0;
-        m.duel = false;
+        m.duel = m.duelPaused = m.abandoned = false;
+        SupportsProof = false;
         Offer = 0;
         for (int i=0; i<count; i++)
         {
@@ -143,6 +150,14 @@ public sealed class Packet
                 p.trigger=0;
             }
             if (p.id == 0 && p.trigger < 0) { m.duel = true; p.trigger &= int.MaxValue; }
+            if (p.id == 0 && m.duel)
+            {
+                SupportsProof = !m.Over && (p.trigger & ProofFlag) != 0;
+                p.trigger &= ~ProofFlag;
+                m.duelPaused = !m.Over && (p.trigger & Reconnecting) != 0;
+                m.abandoned = m.Over && p.trigger == Abandoned;
+                p.trigger &= ~(Reconnecting | Abandoned);
+            }
             if (p.id == 0 && m.duel && m.Over && (p.trigger & Invitation) != 0)
             {
                 Offer = p.trigger & ~Invitation;

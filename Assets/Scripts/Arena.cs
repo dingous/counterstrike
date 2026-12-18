@@ -74,7 +74,7 @@ public sealed partial class Arena : MonoBehaviour
     // shift the ground to compensate for a phone outside that range.
     bool OutOfHeight => game?.cover == null && game?.Find(-1) != null &&
         view.Room.HasFloor && Mathf.Abs(view.Room.EyeOffset(view.Cam.transform.position)) > .42f;
-    bool CanPlay => !WaitingOnline && view.Ready && !NeedsFloor && !OutOfHeight &&
+    bool CanPlay => !suspended && !DuelWaiting && !WaitingOnline && view.Ready && !NeedsFloor && !OutOfHeight &&
         (game?.spatial!=true || SpatialReady) &&
         (game?.cover == null || !game.cover.UsesDepth || view.Room.Fresh);
 
@@ -187,6 +187,7 @@ public sealed partial class Arena : MonoBehaviour
         client = mode == 2 || mode==16;
         address = online != null ? (quick ? "RÁPIDA" : "SALA " + online.Code) :
             client ? ip : mode == 0 ? "TREINO" : LocalIP();
+        ResetDuelLog();
         game = new Match { duel = mode == 12 || mode == 13, spatial = mode==15 || mode==16 };
         if (mode==17) game.coop = new Coop();
         input = new Command();
@@ -220,6 +221,7 @@ public sealed partial class Arena : MonoBehaviour
 
     void Leave(string reason = null)
     {
+        ResetDuelLog();
         CloseReplay();
         frame = null;
         pairingIp = null;
@@ -271,8 +273,26 @@ public sealed partial class Arena : MonoBehaviour
         return displacement;
     }
 
+    bool suspended;
+    void OnApplicationPause(bool pause)
+    {
+        suspended = pause;
+        if (!pause) return;
+        if (beam) beam.enabled = false;
+        if (game?.spatial == true)
+        {
+            frame?.Reset();
+            input.baseline = 0;
+            var local = game.Find(game.you);
+            if (local != null) local.baseline = 0;
+        }
+        effects?.Stop();
+        if (defeat) defeat.Stop();
+    }
+
     void Update()
     {
+        if (suspended) return;
         if (Menu.Options && Input.GetKeyDown(KeyCode.Escape)) Menu.Options = false;
         view.Room.Refresh(view.Ready);
         if (pairingIp!=null)
@@ -320,6 +340,7 @@ public sealed partial class Arena : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Escape)) { Leave(); return; }
         if (lan != null && (!game.Over || game.duel)) lan.Poll(ref game, ref lastUpdate);
         UpdateReplay();
+        UpdateDuelConnection();
         // Keep the final result locally even after the host closes its socket.
         // The host continues to retransmit it in case the first datagram was lost.
         if (client && game.Over && !game.duel && lan != null)
@@ -349,6 +370,7 @@ public sealed partial class Arena : MonoBehaviour
         if (!game.spatial) input.lean = PlayerDisplacement(inverse * (cam.transform.position - origin));
         bool ready = CanPlay;
         input.paused = !ready || online?.Cooperative==true && client && local==null;
+        if (client) input.Observe(local, ready && !game.Over);
         if (ready && !game.Over && game.eco?.paused != true)
         {
             if (Input.GetKeyDown(KeyCode.Space)) Fire();
@@ -360,7 +382,7 @@ public sealed partial class Arena : MonoBehaviour
             else if (game.cover != null) local.trigger = input.trigger;
             int warning = game.eco?.attacker ?? 0;
             bool wasOver = game.Over;
-            if (lan != null || ready || online != null && online.Connected)
+            if (!DuelWaiting && (lan != null || ready || online != null && online.Connected))
                 game.Advance(Time.deltaTime, lan, online != null);
             if (game.eco != null && !wasOver)
             {
@@ -374,14 +396,15 @@ public sealed partial class Arena : MonoBehaviour
             nextSync = Time.time + (game.Over && online != null ? 1f : .05f);
             if (online != null)
             {
-                if (client) online.Send(input);
+                if (client) online.Send(input.Ordered());
                 else online.Broadcast(game);
             }
-            else if (client) lan.Send(input);
+            else if (client) lan.Send(input.Ordered());
             else lan.Broadcast(game);
         }
         var me = game.Find(game.you);
         if (me == null) return;
+        if (game.duel) ObserveDuel(me);
         effects.Observe(me, ready && me.hits > hits, ready && me.taken > taken,
             ready && !game.Over, game.cover?.BlockedUntil ?? 0);
         kick = Mathf.Max(0, kick - Time.deltaTime * 6);
@@ -431,6 +454,7 @@ public sealed partial class Arena : MonoBehaviour
                     var bot = BotView.Create(p);
                     bots.Add(p.id, bot);
                     actor = bot.transform;
+                    game.cover?.BindMuzzle(p.id,actor.Find("Soldier/Sidearm/Flash"));
                 }
                 else actor = Actors.Drone();
                 actors.Add(p.id, actor);
@@ -439,7 +463,7 @@ public sealed partial class Arena : MonoBehaviour
             actor.position = game.spatial ? SpatialTarget(p) : game.cover != null ? game.cover.World(p.pos)
                 : cam.transform.position + rotate * (p.pos - me.Home) - heading * input.lean;
             if (game.spatial) actor.gameObject.SetActive(active && p.hp>0 && SpatialSight(actor.position)==1);
-            if (p.id < 0) bots[p.id].Display(p, cam.transform.position, rotate, game.cover != null);
+            if (p.id < 0) bots[p.id].Display(p, cam.transform.position, rotate, game.cover != null, game.cover?.Peeking(p) == true);
             else actor.LookAt(cam.transform);
         }
         UpdateLoot();
@@ -457,11 +481,13 @@ public sealed partial class Arena : MonoBehaviour
         input.aim = Quaternion.Inverse(heading) * ray.direction;
         input.shotLean = game.cover == null ? input.lean :
             Quaternion.Inverse(heading) * (view.Cam.transform.position - origin);
-        game.cover?.Capture(view.Cam.transform.position, ray.direction);
+        game.cover?.Capture(view.Cam.transform.position, ray.direction,
+            (Dual && ((input.trigger+1)&1)!=0 ? offhand : weapon).GetChild(0).position);
         if (game.spatial) CaptureSpatial(ray.direction);
         input.shotTick = game.tick;
         input.shotLife = me.life;
         input.trigger++;
+        if (client) input.CaptureAction(me, false);
         effects.Shoot(Dual, LeftShot);
         kick = reduceMotion ? .15f : 1;
         nextFire = Time.unscaledTime + .22f;
@@ -469,8 +495,8 @@ public sealed partial class Arena : MonoBehaviour
         if (client)
         {
             input.seq++;
-            if (online != null) online.Send(input);
-            else lan.Send(input);
+            if (online != null) online.Send(input.Ordered());
+            else lan.Send(input.Ordered());
             nextSync = Time.time + .05f;
         }
     }
@@ -481,6 +507,7 @@ public sealed partial class Arena : MonoBehaviour
         if (me == null || me.hp <= 0 || me.reload > 0 || me.ammo <= 0 ||
             me.ammo >= 17 || game.Over || !CanPlay) return;
         input.magazine++;
+        if (client) input.CaptureAction(me, true);
         nextSync = 0;
     }
 }

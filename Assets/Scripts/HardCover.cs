@@ -8,10 +8,13 @@ public sealed class HardCover
     {
         public Vector3 eye, goal, waypoint;
         public float wait, exposed, deadline;
-        public bool travelling, seekCover, placed;
+        public bool travelling, seekCover, placed, peek;
         public int taken;
     }
     readonly Patrol[] bots = new Patrol[3];
+    readonly Transform[] muzzles = new Transform[3];
+    Vector3 shotEye, shotMuzzle, shotDirection;
+    public void BindMuzzle(int id, Transform muzzle) => muzzles[-id-1] = muzzle;
     readonly RoomDepth room;
     readonly HouseMap map;
     readonly Vector3 origin, home;
@@ -55,6 +58,7 @@ public sealed class HardCover
 
     bool Clear(Vector3 p) => !UsesDepth || room.Clear(p) && !map.Hidden(room.CameraPosition,p);
     public bool Visible(Pilot bot) => Supported(bot) && Clear(World(bot.pos));
+    public bool Peeking(Pilot bot) => bots[-bot.id-1].peek && bots[-bot.id-1].travelling;
     public bool Supported(Pilot bot) => bots[-bot.id-1].placed;
 
     // Even floor-only play must give the player a visible target to interrupt.
@@ -113,6 +117,7 @@ public sealed class HardCover
 
     public void Refresh(Match match)
     {
+        int window = map.WindowVersion;
         map.Refresh();
         if (revision != room.MapVersion)
         {
@@ -124,6 +129,12 @@ public sealed class HardCover
         {
             ref var b = ref bots[i];
             if (!b.placed) continue;
+            if (window != map.WindowVersion)
+            {
+                b.travelling = false;
+                b.wait = .08f*i;
+                b.exposed = 0;
+            }
             b.eye.y = EyeY;
             if (!map.Walkable(b.eye) || !room.Supports(b.eye,.15f))
             {
@@ -156,16 +167,22 @@ public sealed class HardCover
         if (b.placed) bot.pos = Local(b.eye);
     }
 
-    public void Capture(Vector3 eye, Vector3 aim)
+    public void Capture(Vector3 eye, Vector3 aim, Vector3? muzzle = null)
     {
         if (!UsesDepth) return;
+        shotEye = eye;
+        shotMuzzle = muzzle ?? eye;
+        shotDirection = aim;
         ShotRange = room.Fresh ? Mathf.Max(0, room.Range(eye + aim * 3f) - .075f) : 0;
         BlockedUntil = 0;
     }
 
     public bool Blocks(float distance)
     {
-        if (!UsesDepth || ShotRange >= distance) return false;
+        if (!UsesDepth) return false;
+        var target = shotEye + shotDirection * distance;
+        if (ShotRange >= distance && !map.Hidden(shotEye,target) &&
+            !map.Hidden(shotEye,shotMuzzle) && !map.Hidden(shotMuzzle,target)) return false;
         BlockedUntil = Time.unscaledTime + .42f;
         return true;
     }
@@ -181,14 +198,32 @@ public sealed class HardCover
 
     bool Plan(int index, ref Patrol b)
     {
-        if (map.Count < 2) return false;
+        b.peek = false;
+        if (UsesDepth && !b.seekCover && Concealed(b.eye))
+        {
+            // Before a long patrol, try a short supported step around either edge.
+            var lateral = Vector3.Cross(Vector3.up,room.CameraPosition-b.eye).normalized;
+            for (int n=2;n<=5;n++)
+            for (int side=-1;side<=1;side+=2)
+            {
+                var edge = b.eye + lateral*(side*n*.18f);
+                if (GroundSq(edge,room.CameraPosition)<1.2f || !Separate(index,edge) ||
+                    !map.CanWalk(b.eye,edge) || !room.Supports(edge,.17f) || !Clear(edge)) continue;
+                b.goal = b.waypoint = edge;
+                b.deadline = 2;
+                b.peek = b.seekCover = true;
+                return true;
+            }
+        }
+        int candidates = map.ReachableFrom(b.eye);
+        if (candidates < 2) return false;
         var observer = room.CameraPosition;
         float best = float.NegativeInfinity;
-        int start = Random.Range(0,map.Count);
-        int stride = Mathf.Max(1,map.Count/96);
-        for (int n=0; n<map.Count; n+=stride)
+        int start = Random.Range(0,candidates);
+        int stride = Mathf.Max(1,(candidates+95)/96);
+        for (int n=0; n<candidates; n+=stride)
         {
-            var p = map.Cell((n+start)%map.Count);
+            var p = map.ReachableCell((n+start)%candidates);
             p.y = EyeY;
             float distance = GroundSq(p,b.eye);
             float player = GroundSq(p,observer);
@@ -254,8 +289,15 @@ public sealed class HardCover
             }
             return false;
         }
-        var side = Vector3.Cross(Vector3.up,b.eye-room.CameraPosition).normalized;
-        bool clear = Clear(b.eye) && Clear(b.eye-Vector3.up*.14f-side*.14f);
+        var muzzle = muzzles[index];
+        bool clear = Clear(b.eye);
+        if (UsesDepth && clear)
+        {
+            // Never infer muzzle visibility from the bot's head alone.
+            // Flash itself is inactive between shots. Check the weapon root.
+            clear = muzzle && muzzle.parent && muzzle.parent.gameObject.activeInHierarchy &&
+                Clear(muzzle.position) && !map.Hidden(b.eye,muzzle.position);
+        }
         b.exposed = clear ? b.exposed + dt : 0;
         return b.exposed >= .45f;
     }

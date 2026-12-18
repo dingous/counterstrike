@@ -1,6 +1,6 @@
 # First Shoot AR
 
-O [superprompt para a próxima versão](SUPER_PROMPT_0_5.md) reúne riscos identificados na revisão da 0.4.0, cenários de reprodução e critérios de aceitação para multiplayer, bots, mapeamento e controles.
+Na 0.5.0, o X1 pausa ao perder contato com o adversário. Após a rodada, é possível rever até quatro disparos confirmados, com dano e vida restante. O resumo fica em memória e identifica intervalos com dados incompletos. O AR HARD procura coberturas alcançáveis e mantém um mapa local que acompanha o jogador. Consulte o [plano de validação](SUPER_PROMPT_0_5.md) e as [evidências por versão](Store/GooglePlay.md).
 
 Protótipo de tiro em primeira pessoa para Android com ARCore. A câmera mostra o ambiente real e o jogo sobrepõe a Glock 17, soldados e drones. Os combates livres terminam em cinco eliminações. Na Operação Eco, defenda a base por 90 segundos.
 
@@ -68,7 +68,9 @@ O anfitrião é P1 e o primeiro convidado é P2. Cada jogador vê sua identifica
 
 Se P1 acerta P2 com a vida cheia, P1 vê **ACERTO EM P2 −34 • 66 DE VIDA**. P2 vê as bordas vermelhas, **P1 ATINGIU VOCÊ −34** e o contador de vida cai para 66. Os avisos exibem o último impacto de cada tipo. O golpe fatal informa a eliminação nos dois aparelhos. Quem morreu vê o sangue escorrer por 2,5 segundos e ouve uma composição original de 2,25 segundos. Use **MÚSICA ON/OFF** para alternar o áudio de derrota. A eliminação final também exibe a animação antes do placar.
 
-Os dois celulares precisam da mesma versão do jogo. O protocolo binário AFS2 atende a arena virtual. Cada comando ocupa 64 bytes e cada atualização de partida ocupa 20 bytes mais 80 por participante, antes dos cabeçalhos de rede. O anfitrião envia o estado periodicamente e antecipa o envio após disparos aceitos, dano ou retorno. O comando repete o último disparo com sua mira e posição originais. O anfitrião ignora duplicatas e consulta o histórico de posições por até 150 ms. Se o registro já expirou, usa a posição atual. Atrasos maiores ou perdas prolongadas ainda podem afetar o resultado.
+Os dois celulares precisam da mesma versão do jogo. O protocolo binário AFS2 atende a arena virtual. Cada comando base ocupa 64 bytes e cada atualização de partida ocupa 20 bytes mais 80 por participante, antes dos cabeçalhos de rede. No X1 por Wi-Fi, o pareamento pode acrescentar 16 bytes para reconhecer a sessão. Use uma rede de confiança.
+
+O cliente guarda até seis ações e repete a mais antiga com a mira e a origem do disparo até receber a atualização correspondente. Ações pendentes expiram em um segundo. O anfitrião envia o estado periodicamente e antecipa o envio após disparos aceitos, dano ou retorno. Ele ignora duplicatas e consulta o histórico de posições por até 150 ms. Se o registro já expirou, usa a posição atual. Atrasos maiores ou perdas prolongadas ainda podem afetar o resultado.
 
 O presencial usa o protocolo AFS3 exclusivo da rede local. São 80 bytes por comando e 200 por atualização de dois participantes. O anfitrião calcula a interseção com o drone e usa a posição recente da rodada indicada pelo cliente. Descarta disparos remotos com referência vencida em vez de aplicar dano com uma posição nova. O alcance depende da leitura informada pelo aparelho que atirou. O cooperativo reutiliza o servidor de salas mistas e separa comandos e placar por marcadores no protocolo AFS2.
 
