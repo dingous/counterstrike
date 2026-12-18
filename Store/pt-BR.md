@@ -20,6 +20,10 @@ Mostre o piso para ajustar a altura dos soldados. Procure uma segunda pistola em
 
 Requer câmera e aparelho compatível com Google Play Services para RA (ARCore). Jogue em local livre e iluminado. Fique parado e mire somente nos alvos virtuais.
 
+## Notas da versão 0.5.1
+
+Acompanhe suas eliminações e mortes no topo da tela. Cada acerto confirmado mostra o dano ao lado da mira em números brancos com contorno preto que desaparecem aos poucos. Com a opção de reduzir movimento, os números ficam parados enquanto desaparecem.
+
 ## Notas da versão 0.5.0
 
 Nos duelos, reveja os últimos disparos, o dano e a vida restante. Se a conexão cair, a vaga fica reservada por um período curto. Melhoramos a ordem dos tiros e da recarga. No AR HARD, os bots procuram caminhos livres e verificam a cobertura antes de atirar. O mapa acompanha o deslocamento entre cômodos. O menu explica os requisitos de cada modo e a opção de reduzir movimento suaviza os efeitos.

@@ -1,5 +1,14 @@
 # First Shoot AR no Google Play
 
+## Versão 0.5.1 (código 6) · pacote local
+
+O build Android inclui o placar pessoal e os números de dano. O bundletool confirmou o pacote `br.com.dingous.arenaar` com SDK de destino 36. A assinatura corresponde à chave de envio anterior e os identificadores dos símbolos ARM64 de libunity e libil2cpp conferem. Não houve novo E2E.
+
+- AAB SHA-256 `0AA3DF8A94276928CF4D3DA66170102028467085CC4045FB56605C09BF1DB39B`
+- Símbolos SHA-256 `33872C4E8743E799ECBD234FEB7948CC49959D60A507E258422F280BB338974A`
+
+O certificado consultado no Play Console mantém ClassInd 16 por violência no Brasil. A distribuição para crianças dependeria de adequação do conteúdo, revisão das [políticas para famílias](https://support.google.com/googleplay/android-developer/answer/9893335?hl=pt-BR) e nova avaliação da classificação.
+
 ## Versão 0.5.0 (código 5) · 18 de dezembro de 2026
 
 O [Play Console](https://play.google.com/console/) confirmou uma mudança enviada para revisão, com verificações rápidas em andamento. O lançamento abrange 100% do teste fechado Alpha após aprovação. A versão 5 ainda não tinha disponibilidade confirmada. O Console exibiu o anexo dos símbolos nativos e um aviso sobre a ausência do arquivo de desofuscação R8/ProGuard. A compatibilidade permaneceu em 1.815 telefones e 234 tablets, sem perdas.
