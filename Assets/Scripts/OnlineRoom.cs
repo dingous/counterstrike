@@ -46,11 +46,14 @@ public sealed class OnlineRoom : IDisposable
     public int Id => seat?.id ?? -1;
     public bool Mixed => seat != null && seat.mixed;
     public bool DuelHost { get; }
+    public bool Cooperative { get; }
     public int ReplayOffer { get; internal set; }
     public bool OpponentLeft { get; private set; }
 
     public OnlineRoom(int mode, string code)
     {
+        Cooperative = mode == 17 || mode == 18;
+        if (Cooperative) mode = mode == 17 ? 8 : 9;
         if (mode == 9 && (code == null || code.Length != 6 || code.Trim('0','1','2','3','4','5','6','7','8','9').Length != 0))
             throw new ArgumentException("Informe os seis números da sala.");
         DuelHost = mode == 13;
@@ -174,7 +177,7 @@ public sealed class OnlineRoom : IDisposable
         Interlocked.Exchange(ref latest, Convert.ToBase64String(outgoing.bytes, 0, length));
         if (pending.CurrentCount == 0) pending.Release();
     }
-    public void Send(Command input) => Queue(outgoing.Write(input));
+    public void Send(Command input) => Queue(outgoing.Write(input,Cooperative));
     public void Broadcast(Match game)
     {
         game.Record();
@@ -213,12 +216,18 @@ public sealed class OnlineRoom : IDisposable
             if (!Convert.TryFromBase64String(item.data, incoming.bytes, out int length)) continue;
             if (Id == 0)
             {
-                if (item.id > 0 && incoming.Read(length, command) && command.shotTick >= 0)
+                if (item.id > 0 && incoming.Read(length, command,Cooperative) && command.shotTick >= 0)
                     game.Apply(item.id, command);
             }
             else if (item.id == 0)
             {
                 incoming.Recipient(Id);
+                if (incoming.IsCoop(length) != Cooperative)
+                {
+                    failure = Cooperative ? "O código não é de uma sala cooperativa." :
+                        "Entre pelo modo Cooperativo com este código.";
+                    return;
+                }
                 if (!incoming.Read(length, spare, game.tick))
                 {
                     if (spare.duel && spare.players.Count == 2 && spare.Find(Id) == null)

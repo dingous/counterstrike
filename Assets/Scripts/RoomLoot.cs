@@ -25,7 +25,7 @@ public sealed partial class Arena
     bool Dual { get; set; }
     bool LeftShot => Dual && (input.trigger & 1) != 0;
 
-    bool CanCollect => CanPlay && !Dual && game?.eco == null && (game == null ? exploring :
+    bool CanCollect => CanPlay && !Dual && game?.eco == null && game?.spatial != true && (game == null ? exploring :
         !game.Over && game.Find(game.you)?.hp > 0);
 
 #if UNITY_ANDROID && !UNITY_EDITOR

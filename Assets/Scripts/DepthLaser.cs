@@ -56,7 +56,7 @@ public sealed partial class Arena
         if (Button(toggle, laserEnabled ? "LASER ON" : "LASER OFF", Dark, laserEnabled ? Red : Color.white, 17))
         {
             laserEnabled = !laserEnabled;
-            view.Room.Enable(game.cover?.UsesDepth == true, laserEnabled);
+            view.Room.Enable(game.spatial || game.cover?.UsesDepth == true, laserEnabled);
             if (beam) beam.enabled = false;
         }
         if (!laserEnabled || !beam || !beam.enabled) return;

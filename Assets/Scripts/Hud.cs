@@ -68,6 +68,7 @@ public sealed partial class Arena
         var layout = new CombatLayout(Screen.safeArea, Screen.height, leftHand);
         float s = scale = layout.Scale;
         if (s <= 0) return;
+        if (DrawSpatial(layout)) return;
         if (exploring) { DrawLoot(layout); return; }
         if (game == null && online == null)
         {
@@ -102,8 +103,29 @@ public sealed partial class Arena
             return;
         }
         var eco = game.eco;
+        var coop = game.coop;
         if (eco?.done == true) { DrawEcoResult(layout,eco); return; }
         if (eco?.paused == true && CanPlay) { DrawEcoReady(layout); return; }
+        if (coop != null && game.Over)
+        {
+            bool won = game.winner == 0;
+            Panel(Center(494,366,14),Dark);
+            Caption(Center(470,58,-114),won ? "VITÓRIA DA EQUIPE" : "MISSÃO PERDIDA",29,won ? Cyan : Red);
+            Caption(Center(454,48,-52),$"ONDA   {coop.wave}/{Coop.Waves}     •     BOTS   {coop.kills}/{Coop.Goal}",21,Color.white);
+            Caption(Center(454,42,-3),$"Mortes da equipe   {coop.losses}/{Coop.MaxLosses}",20,Red);
+            Caption(Center(454,50,50),$"Suas eliminações   {me?.score ?? 0}",20,Cyan);
+            if (Button(Center(398,64,130),"VOLTAR AO MENU",Cyan,Dark)) Leave();
+            return;
+        }
+        if (coop?.waiting == true && !WaitingOnline && online != null)
+        {
+            Panel(Center(496,252,10),Dark);
+            Caption(Center(462,40,-74),NeedsFloor ? "MOSTRE O CHÃO" : OutOfHeight ?
+                "AJUSTE A ALTURA DO CELULAR" : "AGUARDANDO ALIADO",21,Color.white);
+            Caption(Center(462,58,-18),"SALA   " + online.Code,35,Cyan);
+            Caption(Center(462,86,63),"Compartilhe o código. Cada aliado entra em Cooperativo. Mostrem o chão e mirem só nos soldados.",19,Color.white);
+            return;
+        }
         if (!game.Over && !dying && Button(layout.Effects,effects.Enabled ? "SOM ON" : "SOM OFF",
             Dark,effects.Enabled ? Cyan : Color.white,17)) effects.Toggle();
         if (dying)
@@ -149,10 +171,19 @@ public sealed partial class Arena
         {
             var info = layout.Info;
             Panel(info,Dark);
-            Caption(new Rect(info.x,info.y,info.width,info.height/2),address + "   /   " + me.Name,17,Cyan);
-            Caption(new Rect(info.x,info.center.y,info.width,info.height/2),view.Room.FloorStatus,15,Color.white);
+            Caption(new Rect(info.x,info.y,info.width,info.height/2),
+                game.spatial ? "PRESENCIAL   /   "+me.Name : address + "   /   " + me.Name,17,Cyan);
+            bool protectedDrone = game.spatial && game.players.Count==2 &&
+                (game.players[0]==me ? game.players[1] : game.players[0]).sight==2;
+            Caption(new Rect(info.x,info.center.y,info.width,info.height/2),
+                protectedDrone ? "SEU DRONE TEM COBERTURA" : game.spatial ? "PRESENCIAL   •   BETA" :
+                coop != null ? "ALIADOS   •   SEM FOGO AMIGO" :
+                online != null || lan != null ? "ARENA VIRTUAL" : view.Room.FloorStatus,15,Color.white);
             Panel(score,Dark);
-            Caption(score,$"BAIXAS   {me.score} / 5     •     {game.players.Count} EM JOGO",18,Color.white);
+            if (coop != null)
+                Caption(score,$"ONDA  {coop.wave}/{Coop.Waves}    •    BOTS  {coop.kills}/{Coop.Goal}\nMORTES DA EQUIPE  {coop.losses}/{Coop.MaxLosses}",17,Color.white);
+            else
+                Caption(score,$"BAIXAS   {me.score} / 5     •     {game.players.Count} EM JOGO",18,Color.white);
         }
         DrawLaser(layout.Laser, x, y, s);
         if (game.players.Count == 1)
@@ -165,7 +196,7 @@ public sealed partial class Arena
 
         foreach (var p in game.players)
         {
-            if (p == me || p.hp <= 0 || !actors.TryGetValue(p.id,out var actor)) continue;
+            if (p == me || p.hp <= 0 || !actors.TryGetValue(p.id,out var actor) || !actor.gameObject.activeInHierarchy) continue;
             if (game.cover != null && !game.cover.Visible(p)) continue;
             var at = view.Cam.WorldToScreenPoint(actor.position + Vector3.up*(p.id < 0 ? .25f : .32f));
             var tint = p.id < 0 ? Red : Cyan;
@@ -182,7 +213,7 @@ public sealed partial class Arena
             tag.x = Mathf.Clamp(tag.x,left,right-tag.width);
             bool threat = eco?.attacker == p.id;
             Panel(tag,threat ? Red : Dark,5);
-            Caption(tag,threat ? "!  " + p.Name : p.Name,16,threat ? Dark : tint);
+            Caption(tag,threat ? "!  " + p.Name : coop != null && p.id >= 0 ? "ALIADO" : p.Name,16,threat ? Dark : tint);
             Panel(new Rect(tag.x,tag.yMax-3*s,tag.width*p.hp/100f,3*s),tint,1);
         }
         if (eco == null)
@@ -203,11 +234,12 @@ public sealed partial class Arena
             Fire();
             Event.current.Use();
         }
-        bool blocked = game.cover != null && game.cover.BlockedUntil > Time.unscaledTime;
+        bool blocked = game.spatial && Time.unscaledTime < spatialBlockedUntil ||
+            game.cover != null && game.cover.BlockedUntil > Time.unscaledTime;
         if (blocked)
         {
             Panel(Center(240,36,-54),Dark);
-            Caption(Center(240,36,-54),"TIRO BLOQUEADO",18,Red);
+            Caption(Center(240,36,-54),game.spatial ? "COBERTURA" : "TIRO BLOQUEADO",18,Red);
         }
         Color reticle = blocked ? Red : marker>0 ? Cyan : Color.white;
         for (int i=0; i<4; i++)

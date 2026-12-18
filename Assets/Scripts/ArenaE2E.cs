@@ -167,12 +167,42 @@ public sealed partial class Arena
         float limit = Time.unscaledTime+12;
         while (game==null && online!=null && Time.unscaledTime<limit) yield return null;
         Check(game!=null && online.Connected && online.Code.Length==6, "online private host " + mode);
-        peer.Begin(9,online.Code);
+        peer.Begin(mode==17 ? 18 : 9,online.Code);
         limit = Time.unscaledTime+12;
         while ((peer.game==null || peer.game.you<=0) && peer.online!=null && Time.unscaledTime<limit)
             yield return null;
-        Check(peer.game!=null && peer.game.you>0 && game.players.Count==(mode==8?4:2) &&
-            peer.game.duel==(mode==13) && peer.bots.Count==(mode==8?2:0), "online two clients " + mode);
+        bool hasBots=mode==8 || mode==17;
+        Check(peer.game!=null && peer.game.you>0 && game.players.Count==(hasBots?4:2) &&
+            peer.game.duel==(mode==13) && peer.bots.Count==(hasBots?2:0), "online two clients " + mode);
+        if (mode==17)
+        {
+            while (peer.game.coop?.waiting==true && Time.unscaledTime<limit) yield return null;
+            Check(game.coop!=null && peer.game.coop!=null && !peer.game.coop.waiting,"Coop shared team ready");
+            var ally=game.Find(peer.game.you);
+            view.Cam.transform.LookAt(actors[ally.id].position);
+            Fire();
+            yield return new WaitForSeconds(.32f);
+            Check(ally.hp==100 && game.Find(0).hits==0,"Coop no friendly fire");
+            for (int round=0;round<3;round++)
+            {
+                foreach (int bot in new[]{-1,-2})
+                {
+                    for (int hit=0;hit<3;hit++)
+                    {
+                        if (game.Find(0).reload>0) yield return new WaitForSeconds(1.5f);
+                        view.Cam.transform.LookAt(actors[bot].position-Vector3.up*.35f);
+                        Fire();
+                        yield return new WaitForSeconds(.33f);
+                    }
+                    Check(game.Find(bot).hp==0,"Coop bot eliminated");
+                }
+                if (round<2) yield return new WaitForSeconds(Pilot.ReturnDelay+.35f);
+            }
+            limit=Time.unscaledTime+5;
+            while (!peer.game.Over && Time.unscaledTime<limit) yield return null;
+            Check(game.winner==0 && peer.game.winner==0 && peer.game.coop.kills==6,"Coop shared victory after three waves");
+            view.Cam.transform.rotation=Quaternion.identity;
+        }
         if (mode==13)
         {
             var extra = new GameObject("P3").AddComponent<Arena>();
@@ -317,6 +347,85 @@ public sealed partial class Arena
         yield return null;
         Check(game.Over && game.winner==0 && eco.won && eco.remaining==0,"Eco survives 90 simulated seconds");
         Leave();
+        yield return null;
+    }
+
+    void RegisterFloor(Vector3 offset, Quaternion yaw, float z)
+    {
+        var cam=view.Cam.transform;
+        cam.position=offset+yaw*new Vector3(0,1.5f,z);
+        foreach (float mark in new[]{1.25f,2.75f})
+        {
+            var point=offset+yaw*new Vector3(0,0,mark);
+            cam.LookAt(point);
+            float d=Vector3.Distance(cam.position,point);
+            for (int n=0;n<5;n++)
+            {
+                view.Room.SimulateRoom(offset.y,(u,v)=>d);
+                frame.Refresh(true);
+            }
+            Check(frame.CanMark,"Spatial stable floor mark");
+            frame.Mark();
+        }
+        frame.Refresh(true);
+        frame.Mark();
+        Check(frame.Valid && Mathf.Abs(frame.Baseline-1.5f)<.01f &&
+            Quaternion.Angle(frame.Heading,yaw)<.1f,"Spatial registration in independent world frame");
+        cam.LookAt(offset+yaw*new Vector3(z==0 ? .82f : -.82f,1.62f,4-z));
+    }
+
+    IEnumerable SpatialScenario()
+    {
+        var wire=new Packet();
+        var cmd=new Command{seq=1,baseline=1.5f,lean=new Vector3(0,1.5f,2)};
+        int size=wire.Write(cmd,false,123456);
+        Check(!wire.Read(size,new Command()) && !wire.Read(size,new Command(),false,123457),
+            "Spatial rejects classic protocol and wrong PIN");
+        Begin(15,null);
+        peer.Begin(16,"127.0.0.1");
+        Check(peer.game==null && peer.pairingIp!=null,"Spatial pairing before sharing poses");
+        peer.spatialPin=spatialPin;
+        peer.BeginSpatial(16,peer.pairingIp);
+        RegisterFloor(Vector3.zero,Quaternion.identity,0);
+        peer.RegisterFloor(new Vector3(3,1,-2),Quaternion.Euler(0,85,0),4);
+        for(int phase=0;phase<3;phase++)
+        {
+            float end=Time.unscaledTime+.65f;
+            while(Time.unscaledTime<end)
+            {
+                view.Room.SimulateRoom(0,(u,v)=>phase==1?1:7);
+                peer.view.Room.SimulateRoom(1,(u,v)=>7);
+                yield return null;
+            }
+            if (phase==0)
+            {
+                Check(SpatialReady && peer.SpatialReady && game.players.Count==2 &&
+                    peer.actors[0].gameObject.activeSelf,"Spatial Wi-Fi duel aligned");
+            }
+            else if (phase==1)
+            {
+                Check(!actors[peer.game.you].gameObject.activeSelf,"Spatial cover hides drone");
+                Fire();
+            }
+            else
+            {
+                Check(peer.hp==100 && game.Find(0).shots==1,"Spatial cover prevents damage");
+                peer.Fire();
+            }
+        }
+        float deadline=Time.unscaledTime+.5f;
+        while (Time.unscaledTime<deadline)
+        {
+            view.Room.SimulateRoom(0,(u,v)=>7);
+            peer.view.Room.SimulateRoom(1,(u,v)=>7);
+            yield return null;
+        }
+        Check(hp==66 && peer.game.Find(0).hp==66,"Spatial remote hit synchronized");
+        yield return new WaitForSeconds(.4f);
+        Check(!CanPlay && !peer.CanPlay,"Spatial depth loss pauses duel");
+        Leave(); peer.Leave();
+        view.Cam.transform.SetPositionAndRotation(Vector3.zero,Quaternion.identity);
+        peer.view.Cam.transform.SetPositionAndRotation(Vector3.zero,Quaternion.identity);
         yield return null;
     }
 
@@ -493,9 +602,10 @@ public sealed partial class Arena
         yield return new WaitForSeconds(7.4f);
         Check(peer.game==null && peer.error.Contains("Sem resposta"),"unreachable host returns to menu");
         if (Environment.GetEnvironmentVariable("FSAR_PRIVATE_ONLINE")=="1")
-            foreach (int mode in new[]{13,7,8})
+            foreach (int mode in new[]{13,7,8,17})
                 foreach (var step in PrivateOnline(mode)) yield return step;
         foreach (var step in ExploreAndMap()) yield return step;
+        foreach (var step in SpatialScenario()) yield return step;
     }
 }
 #endif

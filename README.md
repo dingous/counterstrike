@@ -6,9 +6,23 @@ Protótipo de tiro em primeira pessoa para Android com ARCore. A câmera mostra 
 
 1. Abra a pasta no Unity 6000.4.5f1 com Android Build Support, SDK, NDK e OpenJDK. Abra a cena [Arena](Assets/Arena.unity). O jogo cria a câmera e os demais objetos ao entrar em Play.
 2. No Android compatível com ARCore, permita a câmera. Jogue na vertical ou na horizontal com rotação automática. Em área livre e iluminada, fique parado e mire à frente na altura dos olhos para iniciar. Ao girar o celular, o laser aguarda uma nova leitura de profundidade. A rotação preserva a partida.
-3. Escolha **Treino AR**, **Duelo 1x1**, **PvP Livre** ou **Híbrido**. Nos modos de rede, escolha **Online** para usar o código de seis dígitos ou **Wi-Fi local** para encontrar salas na mesma rede. O anfitrião do duelo admite só dois jogadores, sem bots. A partida rápida fica em PvP Livre. O modo híbrido reserva duas das oito vagas para bots.
+3. Escolha **Treino AR**, **Presencial**, **Online** ou **Cooperativo**. Em **Online** há Duelo 1x1, PvP Livre e Híbrido. Use o código de seis dígitos ou escolha Wi-Fi local. A partida rápida fica em PvP Livre. O híbrido reserva duas vagas para bots e todos competem entre si.
 4. Gire o aparelho para mirar. Os soldados com identificação coral são bots. Os drones ciano representam outros jogadores. Toque em **Tiro** para disparar e no contador para recarregar. O carregador tem 17 disparos. A recarga automática leva 1,4 s. Três acertos eliminam um adversário com vida cheia. O retorno leva 2,5 s.
 5. No Editor, arraste com o botão direito para mirar, use espaço para disparar e R para recarregar. A simulação usa fundo sólido.
+
+## Qual modo usar com um amigo?
+
+- **Mesma casa, mesma rede privada** — escolham **Presencial • Beta** para um duelo com posições relativas. Precisa de ARCore Depth nos dois celulares. Se não houver profundidade confiável, usem o Duelo 1x1 virtual.
+- **Casas diferentes** — em **Online → Duelo 1x1**, um cria a sala e o outro digita o código. Os dois veem a mesma arena virtual orientada pela direção inicial de cada aparelho. Móveis e paredes locais não dão vantagem.
+- **Contra os bots juntos** — em **Cooperativo**, criem uma sala privada online e entrem pelo mesmo modo. Mostrem o piso e mantenham o rastreamento. De dois a seis aliados enfrentam três ondas de dois bots. Eliminar os seis vence a missão. Na quarta morte da equipe os bots vencem. Não há fogo amigo. Com menos de dois aliados ativos o jogo aguarda a equipe.
+
+### Duelo presencial
+
+1. Usem a mesma versão, uma rede privada de confiança e um espaço bem iluminado. Escolham dois pontos fixos visíveis no mesmo piso, A e B, separados por 1 a 3 m. Fiquem parados em posições seguras de 1,5 a 7 m de distância entre si.
+2. Um jogador cria a sala. O outro toca na sala encontrada ou informa o IP local e digita o PIN de seis números mostrado pelo anfitrião. O PIN evita entradas acidentais. Os pacotes UDP locais não têm criptografia nem autenticação forte.
+3. Em cada tela, centralizem a mira em A, marquem e repitam em B. Confiram a ordem e as distâncias antes de confirmar. A define a origem e a direção A → B define a orientação. Uma diferença superior a 10 cm pausa a partida. Pontos invertidos podem ter o mesmo comprimento e exigem conferência visual.
+4. Mirem apenas no drone virtual deslocado 82 cm para o lado do aparelho rival, nunca em pessoas. A profundidade no aparelho que dispara limita o alcance. Se faltar uma leitura válida, o tiro não causa dano. Cada celular comunica a visibilidade do drone ao parceiro. Não se compartilham imagens, malhas ou plantas da casa.
+5. Em caso de desalinhamento, usem **Realinhar**. A perda do rastreamento ou da profundidade interrompe o combate. Essa calibração manual vale durante a sessão e não corrige automaticamente a deriva horizontal dos sensores.
 
 ## Operação Eco e ajustes
 
@@ -44,7 +58,7 @@ Mostre as passagens entre os cômodos para ampliar a área de patrulha. O jogo c
 
 O [ARCore Depth](https://developers.google.com/ar/develop/unity-arf/depth/developer-guide) informa a primeira superfície observada em cada direção. Vidro, reflexos, pouca luz, superfícies sem textura, objetos em movimento e áreas ainda não vistas limitam a detecção. No treino comum, após seis segundos sem profundidade, o jogo pode usar apenas o piso, sem oclusão de objetos. O AR HARD sempre exige profundidade. A partida pausa se a leitura necessária ficar desatualizada.
 
-Na rede, o PvP sem bots dispensa piso. Cada jogador de uma sala mista precisa reconhecer o próprio chão e manter a câmera entre 1,22 e 2,06 m de altura, dentro dos 42 cm de deslocamento do protocolo. O jogo não compartilha mapas ou imagens da casa. As coberturas físicas e a patrulha por cômodos são exclusivas do treino individual.
+Na arena virtual, o PvP sem bots dispensa piso. Cada jogador de uma sala mista ou cooperativa precisa reconhecer o próprio chão e manter a câmera entre 1,22 e 2,06 m de altura, dentro dos 42 cm de deslocamento do protocolo. O jogo não compartilha mapas ou imagens da casa. Os bots patrulham cômodos apenas no treino individual.
 
 ## O que aparece em cada celular
 
@@ -52,13 +66,15 @@ O anfitrião é P1 e o primeiro convidado é P2. Cada jogador vê sua identifica
 
 Se P1 acerta P2 com a vida cheia, P1 vê **ACERTO EM P2 −34 • 66 DE VIDA**. P2 vê as bordas vermelhas, **P1 ATINGIU VOCÊ −34** e o contador de vida cai para 66. Os avisos exibem o último impacto de cada tipo. O golpe fatal informa a eliminação nos dois aparelhos. Quem morreu vê o sangue escorrer por 2,5 segundos e ouve uma composição original de 2,25 segundos. Use **MÚSICA ON/OFF** para alternar o áudio de derrota. A eliminação final também exibe a animação antes do placar.
 
-Os dois celulares precisam da mesma versão do jogo. O protocolo binário AFS2 substitui o anterior. Cada comando ocupa 64 bytes e cada atualização de partida ocupa 20 bytes mais 80 por participante, antes dos cabeçalhos de rede. O anfitrião envia o estado periodicamente e antecipa o envio após disparos aceitos, dano ou retorno. O comando repete o último disparo com sua mira e posição originais. O anfitrião ignora duplicatas e consulta o histórico de posições por até 150 ms. Se o registro já expirou, usa a posição atual. Atrasos maiores ou perdas prolongadas ainda podem afetar o resultado.
+Os dois celulares precisam da mesma versão do jogo. O protocolo binário AFS2 atende a arena virtual. Cada comando ocupa 64 bytes e cada atualização de partida ocupa 20 bytes mais 80 por participante, antes dos cabeçalhos de rede. O anfitrião envia o estado periodicamente e antecipa o envio após disparos aceitos, dano ou retorno. O comando repete o último disparo com sua mira e posição originais. O anfitrião ignora duplicatas e consulta o histórico de posições por até 150 ms. Se o registro já expirou, usa a posição atual. Atrasos maiores ou perdas prolongadas ainda podem afetar o resultado.
+
+O presencial usa o protocolo AFS3 exclusivo da rede local. São 80 bytes por comando e 200 por atualização de dois participantes. O anfitrião calcula a interseção com o drone e usa a posição recente da rodada indicada pelo cliente. Descarta disparos remotos com referência vencida em vez de aplicar dano com uma posição nova. O alcance depende da leitura informada pelo aparelho que atirou. O cooperativo reutiliza o servidor de salas mistas e separa comandos e placar por marcadores no protocolo AFS2.
 
 ## Implementação e limites
 
-O anfitrião calcula acertos, cadência, vida, retorno e resultado. Os clientes enviam direção, deslocamento relativo limitado a 42 cm, comandos e números de sequência. A rede não transmite imagens da câmera. O protocolo UDP não tem autenticação nem criptografia. Use somente em rede confiável. A sala termina quando o anfitrião sai.
+O anfitrião calcula acertos, cadência, vida, retorno e resultado. Na arena virtual, os clientes enviam direção, deslocamento relativo limitado a 42 cm, comandos e números de sequência. A rede não transmite imagens da câmera. O protocolo UDP não tem autenticação nem criptografia. Use somente em rede confiável. A sala termina quando o anfitrião sai.
 
-Cada jogador vê a arena virtual calibrada pela própria direção inicial. Os soldados se orientam para a câmera de cada participante. Nas salas de rede não há âncora física compartilhada, detecção de pessoas ou oclusão por paredes reais. Os bots se deslocam lateralmente e atacam jogadores por probabilidade. A área de acerto aproxima cabeça, tronco e pernas. Inicie outra partida pelo menu para recalibrar a direção.
+Cada jogador vê a arena virtual calibrada pela própria direção inicial. Os soldados se orientam para a câmera de cada participante. Nas salas virtuais não há âncora física compartilhada, detecção de pessoas ou oclusão por paredes reais. Os bots se deslocam lateralmente e atacam jogadores por probabilidade. A área de acerto aproxima cabeça, tronco e pernas. Inicie outra partida pelo menu para recalibrar a direção.
 
 O projeto usa o renderizador integrado e Input Manager legado. A configuração de XR pode ser reaplicada pelo menu **Tools > Arena > Configurar ARCore**. O método de Editor `ImportCheck.Validate` confere a malha e o material e compila os scripts Android em Library/ArenaScripts sem criar APK. A validação em aparelhos físicos deve incluir permissão da câmera, rastreamento, enquadramento e partidas entre dispositivos.
 
@@ -104,4 +120,4 @@ Em Windows, para uma execução autorizada, inicie o editor em baixa prioridade 
 
 ## Verificação por modo
 
-Consulte o [prompt de revisão e acabamento](SUPER_PROMPT.md). A opção de ambiente `FSAR_PRIVATE_ONLINE=1` acrescenta ao E2E três salas privadas no serviço Dingous. Essas partidas usam dois clientes do jogo e uma tentativa de entrada extra no duelo. Por padrão o teste não usa o servidor público.
+Consulte o [prompt de revisão e acabamento](SUPER_PROMPT.md). A opção de ambiente `FSAR_PRIVATE_ONLINE=1` acrescenta ao E2E os cenários de duelo, PvP, híbrido e cooperativo em salas privadas no serviço Dingous. Essas partidas usam dois clientes do jogo e uma tentativa de entrada extra no duelo. Por padrão o teste não usa o servidor público.

@@ -14,10 +14,11 @@ public static class Menu
     static string selectedIp;
     static string pressedIp;
     static bool lanTab;
-    enum Page { Home, Training, Duel, Free, Mixed }
+    enum Page { Home, Training, Spatial, Online, Coop, Duel, Free, Mixed }
     static Page page;
     static bool hideOldError;
-    public static bool SearchingLan => lanTab && (page == Page.Duel || page == Page.Free || page == Page.Mixed);
+    static bool Competitive => page == Page.Duel || page == Page.Free || page == Page.Mixed;
+    public static bool SearchingLan => page == Page.Spatial || lanTab && Competitive;
     static Texture2D logo;
     static bool credits;
     static bool privacy;
@@ -53,11 +54,13 @@ public static class Menu
     {
         GUI.FocusControl(null);
         page = destination;
+        if (page == Page.Spatial || page == Page.Coop || page == Page.Online)
+            lanTab = page == Page.Spatial;
         hideOldError = true;
         selectedIp = pressedIp = null;
     }
 
-    static bool Matches(Lan.Room room) => room.Duel ? page == Page.Duel :
+    static bool Matches(Lan.Room room) => room.Spatial ? page == Page.Spatial : room.Duel ? page == Page.Duel :
         room.Hybrid ? page == Page.Mixed : page == Page.Free;
 
     static void Fill(Rect rect, Color color, float radius = 0)
@@ -159,9 +162,9 @@ public static class Menu
             Text(Net(98, 114, 450, 28), "Você também pode entrar pelo IP", 17, Soft, false, TextAnchor.MiddleCenter);
             return null;
         }
-        string kind = room.Duel ? "1x1" : room.Hybrid ? "HÍBRIDO" : "PVP";
+        string kind = room.Spatial ? "PRESENCIAL" : room.Duel ? "1x1" : room.Hybrid ? "HÍBRIDO" : "PVP";
         var color = ready ? Ink : Soft;
-        Text(Net(98, 85, 450, 29), $"ENTRAR   •   {kind}   •   {room.Players}/{(room.Duel ? 2 : 8)}", 21, color, true, TextAnchor.MiddleCenter);
+        Text(Net(98, 85, 450, 29), $"ENTRAR   •   {kind}   •   {room.Players}/{(room.Duel || room.Spatial ? 2 : 8)}", 21, color, true, TextAnchor.MiddleCenter);
         Text(Net(98, 114, 450, 28), $"Sala {index + 1} de {count}    /    {room.Ip}", 17, color, false, TextAnchor.MiddleCenter);
         return hit && pressedIp == selectedIp ? selectedIp : null;
     }
@@ -211,7 +214,7 @@ public static class Menu
         if (!room.Running && Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape)
         {
             if (privacy || credits) privacy = credits = false;
-            else if (page != Page.Home) Navigate(Page.Home);
+            else if (page != Page.Home) Navigate(Competitive ? Page.Online : Page.Home);
             Event.current.Use();
         }
         DrawContent(ready, ready && !room.Running ? "CÂMERA AR PRONTA" : status,
@@ -277,7 +280,7 @@ public static class Menu
             Text(portrait ? Box(48,266,598,646) : Box(54,190,1012,246),privacy ?
                 "O jogo usa a câmera para posicionar adversários. Não grava nem envia imagens. O Google processa dados do ARCore conforme sua Política de Privacidade.\n\n" +
                 "O anfitrião controla a partida e confirma os acertos. No modo online, o Dingous retransmite movimentos, disparos e placar por conexões criptografadas (WSS).\n\n" +
-                "No Wi-Fi local, a busca mostra o IP das salas disponíveis. Os aparelhos trocam dados da partida sem criptografia. Use uma rede de confiança." :
+                "O Wi-Fi local exibe o IP da sala e não usa criptografia. No presencial, os celulares trocam posições relativas, distância A–B, visibilidade e dados de tiro, sem enviar o mapa. Use uma rede de confiança." :
                 "Military Soldier — BAMEN   /   Military Tactical Suit — DanlyVostok\n" +
                 "Passos — Meshy • Quick Walk e Casual Walk\n" +
                 "Modelos CC BY 4.0 adaptados a um esqueleto comum.\n\n" +
@@ -301,9 +304,9 @@ public static class Menu
             Text(portrait ? Box(26,174,642,54) : Box(28,108,1064,40),
                 "ESCOLHA O MODO", 23, Color.white, true);
             ModeTile(0, Page.Training, "01", "TREINO AR", "Bots, AR HARD e Operação Eco", Ice);
-            ModeTile(1, Page.Duel, "02", "DUELO 1x1", "Você e um amigo, sem bots", Coral);
-            ModeTile(2, Page.Free, "03", "PVP LIVRE", "Até 8 jogadores • partida rápida ou sala", Ice);
-            ModeTile(3, Page.Mixed, "04", "HÍBRIDO", "Até 6 jogadores e 2 bots", Coral);
+            ModeTile(1, Page.Spatial, "02", "PRESENCIAL   •   BETA", "Duelo no mesmo espaço e Wi-Fi", Coral);
+            ModeTile(2, Page.Online, "03", "ONLINE", "Duelo 1x1, PvP livre e híbrido", Ice);
+            ModeTile(3, Page.Coop, "04", "COOPERATIVO", "Online • 2 a 6 aliados contra bots", Coral);
             if (Button(portrait ? Box(24,912,646,80) : Box(24,427,454,76),
                 dual ? "EXPLORAR   •   GLOCK DUPLA EQUIPADA" : "EXPLORAR E PEGAR ARMAS",ready,Soft)) choice = 11;
             if (Button(portrait ? Box(24,1006,185,76) : Box(494,427,184,76),
@@ -316,17 +319,33 @@ public static class Menu
         else
         {
             bool training = page == Page.Training, duel = page == Page.Duel, mixed = page == Page.Mixed;
-            string name = training ? "TREINO AR" : duel ? "DUELO 1x1" : mixed ? "HÍBRIDO" : "PVP LIVRE";
+            bool spatial = page == Page.Spatial, coop = page == Page.Coop, online = page == Page.Online;
+            string name = spatial ? "PRESENCIAL" : coop ? "COOPERATIVO" : online ? "ONLINE" :
+                training ? "TREINO AR" : duel ? "DUELO 1x1" : mixed ? "HÍBRIDO" : "PVP LIVRE";
             string summary = training ? "Sozinho contra até 3 bots. O mapa é criado conforme você mostra o ambiente." :
+                spatial ? "Dois jogadores no mesmo espaço. Marquem os mesmos pontos A e B no chão, separados por 1 a 3 m." :
+                online ? "Joguem de casas diferentes na mesma arena virtual. As paredes da casa não bloqueiam os tiros." :
+                coop ? "De 2 a 6 aliados contra três ondas de bots. A equipe perde na quarta morte. Sem fogo amigo." :
                 duel ? "Só dois jogadores. Um cria a sala e o outro entra para o duelo." :
                 mixed ? "Até seis jogadores e dois bots. Mostre o chão para posicionar os bots." :
                 "Até oito jogadores, sem bots. Vença ao conseguir cinco eliminações.";
-            var tint = duel || mixed ? Coral : Ice;
+            var tint = duel || mixed || spatial || coop ? Coral : Ice;
             Fill(portrait ? Box(24,174,646,210) : Box(24,116,410,338),Card,20);
             Text(portrait ? Box(48,185,598,70) : Box(50,144,358,65),name,35,tint,true);
             Text(portrait ? Box(48,262,598,100) : Box(50,222,358,190),summary,24,Color.white);
             Fill(Net(0,0,646,338),Card,20);
-            if (training)
+            bool subpage = Competitive;
+            if (online)
+            {
+                if (Button(Net(24,14,598,62),"DUELO 1x1",true,Coral)) Navigate(Page.Duel);
+                Text(Net(24,78,598,36),"Você e um amigo, sem bots.",20,Soft,false,TextAnchor.MiddleCenter);
+                if (Button(Net(24,120,598,62),"PVP LIVRE",true,Ice)) Navigate(Page.Free);
+                Text(Net(24,184,598,36),"Até 8 jogadores em sala ou partida rápida.",20,Soft,false,TextAnchor.MiddleCenter);
+                if (Button(Net(24,226,598,62),"HÍBRIDO",true,Soft)) Navigate(Page.Mixed);
+                Text(Net(24,290,598,36),"Até 6 jogadores e 2 bots, todos contra todos.",20,Soft,false,TextAnchor.MiddleCenter);
+                guidance = "Escolha a disputa. Para jogar sem internet, abra a aba Wi-Fi local no modo escolhido.";
+            }
+            else if (training)
             {
                 if (Button(Net(24,14,598,62),"TREINO AUTOMÁTICO",ready,Ice)) choice = 0;
                 Text(Net(24,78,598,36),"Treino livre com ou sem profundidade.",20,Soft,false,TextAnchor.MiddleCenter);
@@ -338,13 +357,20 @@ public static class Menu
             }
             else
             {
-                Tab(Net(24,14,292,56), "ONLINE", false);
-                Tab(Net(328,14,294,56), "WI-FI LOCAL", true);
+                if (spatial || coop)
+                    Text(Net(24,14,598,56),spatial ? "WI-FI PRIVADO   •   EXIGE ARCORE DEPTH" :
+                        "ONLINE   •   MISSÃO EM EQUIPE",20,Ice,true,TextAnchor.MiddleCenter);
+                else
+                {
+                    Tab(Net(24,14,292,56), "ONLINE", false);
+                    Tab(Net(328,14,294,56), "WI-FI LOCAL", true);
+                }
                 if (lanTab)
                 {
                     target = BrowseRooms(discovery,ready);
-                    if (target != null) choice = 2;
-                    guidance = "Conectem os celulares à mesma rede Wi-Fi. Toque na sala encontrada ou digite o IP.";
+                    if (target != null) choice = spatial ? 16 : 2;
+                    guidance = spatial ? "Usem uma rede de confiança. Fiquem parados e mirem só no drone ao lado do rival." :
+                        "Conectem os celulares à mesma rede Wi-Fi. Toque na sala encontrada ou digite o IP.";
                 }
                 else
                 {
@@ -355,22 +381,25 @@ public static class Menu
                     else
                         Text(Net(24,82,598,64), "Crie a sala e compartilhe o código de seis dígitos.",21,
                             Soft,false,TextAnchor.MiddleCenter);
-                    guidance = "Para entrar em uma sala existente, digite o código recebido do anfitrião.";
+                    guidance = coop ? "Entrem com o mesmo código. Os drones são aliados. Acerte apenas os soldados." :
+                        "Para entrar em uma sala existente, digite o código recebido do anfitrião.";
                 }
-                if (Button(Net(24,158,598,62),duel ? "CRIAR DUELO" : mixed ? "CRIAR SALA HÍBRIDA" : "CRIAR SALA PVP",
+                if (Button(Net(24,158,598,62),spatial ? "CRIAR DUELO PRESENCIAL" : coop ? "CRIAR SALA COOPERATIVA" :
+                    duel ? "CRIAR DUELO" : mixed ? "CRIAR SALA HÍBRIDA" : "CRIAR SALA PVP",
                     ready,Coral))
-                    choice = lanTab ? (duel ? 12 : mixed ? 3 : 1) : (duel ? 13 : mixed ? 8 : 7);
+                    choice = spatial ? 15 : coop ? 17 : lanTab ? (duel ? 12 : mixed ? 3 : 1) : (duel ? 13 : mixed ? 8 : 7);
                 Text(Net(26,224,590,30),lanTab ? "ENTRAR PELO IP" : "ENTRAR COM CÓDIGO",17,Color.white,true);
                 EntryField();
                 bool filled = lanTab ? !string.IsNullOrWhiteSpace(ip) : code.Length == 6;
                 if (Button(Net(402,258,220,62), "ENTRAR", ready && filled, Soft))
                 {
-                    choice = lanTab ? 2 : 9;
+                    choice = spatial ? 16 : coop ? 18 : lanTab ? 2 : 9;
                     target = lanTab ? ip.Trim() : code;
                 }
             }
-            if (Button(portrait ? Box(24,914,646,86) : Box(24,465,410,50), "VOLTAR AOS MODOS",true,Soft))
-                Navigate(Page.Home);
+            if (Button(portrait ? Box(24,914,646,86) : Box(24,465,410,50),
+                subpage ? "VOLTAR AO ONLINE" : "VOLTAR AOS MODOS",true,Soft))
+                Navigate(subpage ? Page.Online : Page.Home);
             Text(portrait ? Box(24,1016,646,60) : Box(450,465,646,50),
                 "Usa Google Play Services para RA (ARCore)",18,Soft,false,TextAnchor.MiddleCenter);
         }
@@ -438,15 +467,15 @@ public static class Menu
             foreach (var size in new[] { new Vector2(1080,2400), new Vector2(720,1280),
                 new Vector2(1536,2048), new Vector2(1080,1080) })
             for (int turn = 0; turn < 2; turn++)
-            for (int scenario = 0; scenario < 11; scenario++)
+            for (int scenario = 0; scenario < 14; scenario++)
             {
                 var screen = turn == 0 ? size : new Vector2(size.y,size.x);
                 bounds = new Rect(26,72,screen.x-36,screen.y-98);
-                page = scenario < 2 ? (Page)scenario : scenario < 8 ? (Page)(2 + (scenario-2)/2) : Page.Home;
-                lanTab = scenario >= 2 && scenario < 8 && scenario % 2 != 0;
-                privacy = scenario == 8;
-                credits = scenario == 9;
-                bool hard = scenario == 10;
+                page = scenario < 5 ? (Page)scenario : scenario < 11 ? (Page)(5 + (scenario-5)/2) : Page.Home;
+                lanTab = page == Page.Spatial || Competitive && scenario % 2 == 0;
+                privacy = scenario == 11;
+                credits = scenario == 12;
+                bool hard = scenario == 13;
                 leaves.Clear();
                 Layout(bounds, screen * .5f, hard);
                 DrawContent(true, "", null, null, hard, true, "1,5 m", 0, null, false);

@@ -57,6 +57,7 @@ public sealed partial class Arena
                 continue;
             }
             if (!actors.TryGetValue(player.id, out var actor)) continue;
+            if (game.spatial && !actor.gameObject.activeInHierarchy) continue;
             if (shot && hp > 0) effects.Remote(player, actor.position);
             if (!sparks.Available) continue;
             if (game.cover != null && !game.cover.Visible(player) && !(hit && player.attacker == game.you))

@@ -7,6 +7,8 @@ using UnityEngine;
 [Serializable]
 public class Pilot
 {
+    [NonSerialized] public float baseline;
+    [NonSerialized] public int sight;
     public const float EyeHeight = 1.64f;
     public int id, station, hp = 100, ammo = 17, score, hits, shots;
     public int taken, attacker, loss, victim, dealt, remaining, life;
@@ -24,18 +26,23 @@ public class Pilot
 [Serializable]
 public class Command
 {
+    public bool paused;
+    public float baseline, shotRange;
+    public int sight;
     public int seq, trigger, magazine;
     public Vector3 lean, shotLean, aim;
     public int shotTick, life, shotLife;
 }
 
 [Serializable]
-public class Match
+public partial class Match
 {
     public int tick, you, winner = int.MinValue;
     public List<Pilot> players = new List<Pilot>();
     public bool Over => winner != int.MinValue;
     public bool duel;
+    public bool spatial;
+    [NonSerialized] public Coop coop;
     [NonSerialized] public bool dirty;
     [NonSerialized] public HardCover cover;
     [NonSerialized] public EcoMission eco;
@@ -64,7 +71,9 @@ public class Match
     static readonly int[] order = {0,4,3,5,2,6,1,7};
     public Pilot Join(int id)
     {
+        if (spatial && (id<0 || players.Count>=2)) return null;
         if (duel && (id < 0 || players.Count >= 2)) return null;
+        if (coop != null && !Coop.CanJoin(this,id)) return null;
         foreach (var slot in order)
         {
             if (players.Exists(p => p.station == slot)) continue;
@@ -78,17 +87,19 @@ public class Match
 
     public void Apply(int id, Command cmd)
     {
-        if (Over || eco?.paused == true || cmd == null || cmd.seq <= 0 || !(cmd.lean.sqrMagnitude <= 1)) return;
+        if (Over || eco?.paused == true || cmd == null || cmd.seq <= 0) return;
+        if (spatial) { ApplySpatial(id,cmd); return; }
+        if (!(cmd.lean.sqrMagnitude <= 1)) return;
         var p = Find(id) ?? Join(id);
         if (p == null || cmd.seq <= p.seq) return;
-        p.seen = Time.time;
+        p.seen = coop!=null && cmd.paused ? float.NegativeInfinity : Time.time;
         p.seq = cmd.seq;
         bool fire = cmd.trigger > p.trigger, load = cmd.magazine > p.magazine;
         p.trigger = cmd.trigger;
         p.magazine = cmd.magazine;
-        if (p.hp <= 0 || cmd.life != p.life) return;
+        if (p.hp <= 0 || cmd.life != p.life || coop!=null && cmd.paused) return;
         p.pos = p.Home + p.Facing * Vector3.ClampMagnitude(cmd.lean, .42f);
-        if (p.reload > 0) return;
+        if (p.reload > 0 || coop?.waiting == true) return;
         if (load && p.ammo < 17) { p.reload = 1.4f; dirty = true; }
         else if (fire && cmd.shotLife == p.life && p.cooldown <= 0 && p.ammo > 0 &&
             cmd.shotLean.sqrMagnitude <= (cover != null && id == 0 ? 1024f : .177f) && Mathf.Abs(cmd.aim.sqrMagnitude - 1) < .01f)
@@ -104,6 +115,7 @@ public class Match
             foreach (var other in players)
             {
                 if (other == p || other.hp <= 0 || cover != null && !cover.Supported(other)) continue;
+                if (coop != null && other.id >= 0) continue;
                 var position = other.pos;
                 if (id > 0 && cmd.shotTick > 0)
                 {
@@ -170,12 +182,15 @@ public class Match
         eco?.Interrupt(target.id);
         if (target.hp > 0) return;
         target.respawn = Pilot.ReturnDelay;
-        if (++attacker.score >= 5 && eco == null) winner = attacker.id;
+        attacker.score++;
+        if (coop != null) coop.Eliminated(this, target);
+        else if (attacker.score >= 5 && eco == null) winner = attacker.id;
     }
 
     public void Advance(float dt, Lan lan, bool online = false)
     {
         if (Over || eco?.paused == true) return;
+        if (coop != null) coop.CheckTeam(this);
         if (eco != null)
         {
             eco.Tick(dt);
@@ -190,9 +205,12 @@ public class Match
                 lan?.Forget(p.id);
                 continue;
             }
+            if (coop?.waiting == true) continue;
             p.cooldown -= dt;
             if (p.hp <= 0)
             {
+                // Only start the shared respawn timer after both enemies fall.
+                if (coop != null && p.id < 0 && (coop.kills & 1) != 0) continue;
                 p.respawn -= dt;
                 if (p.respawn <= 0)
                 {
@@ -231,11 +249,12 @@ public class Match
                 continue;
             }
             if (!ready || p.cooldown > 0) continue;
-            p.cooldown = UnityEngine.Random.Range(1.3f, 2.5f);
+            p.cooldown = UnityEngine.Random.Range(1.3f, 2.5f) - .2f * ((coop?.wave ?? 1) - 1);
             Pilot target = null;
             int count = 0;
             foreach (var candidate in players)
-                if (candidate.id >= 0 && candidate.hp > 0 && UnityEngine.Random.Range(0, ++count) == 0)
+                if (candidate.id >= 0 && candidate.hp > 0 && (coop == null || Coop.Active(candidate)) &&
+                    UnityEngine.Random.Range(0, ++count) == 0)
                     target = candidate;
             if (target == null) continue;
             p.shots++;
