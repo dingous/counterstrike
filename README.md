@@ -1,5 +1,7 @@
 # First Shoot AR
 
+O [superprompt para a próxima versão](SUPER_PROMPT_0_5.md) reúne riscos identificados na revisão da 0.4.0, cenários de reprodução e critérios de aceitação para multiplayer, bots, mapeamento e controles.
+
 Protótipo de tiro em primeira pessoa para Android com ARCore. A câmera mostra o ambiente real e o jogo sobrepõe a Glock 17, soldados e drones. Os combates livres terminam em cinco eliminações. Na Operação Eco, defenda a base por 90 segundos.
 
 ## Como jogar
