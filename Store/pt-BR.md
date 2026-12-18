@@ -22,7 +22,7 @@ Requer câmera e aparelho compatível com Google Play Services para RA (ARCore).
 
 ## Notas da versão 0.4.0
 
-Jogue no mesmo ambiente com o Presencial Beta. Use Wi-Fi privado e ARCore Depth nos dois celulares, entre com PIN e marque os mesmos pontos A e B no chão. Mire apenas nos drones virtuais. No Cooperativo online, reúna de 2 a 6 aliados para enfrentar três ondas de bots sem fogo amigo. O menu agora separa as experiências e os botões ganharam cantos mais arredondados.
+Jogue no mesmo ambiente com o Presencial Beta. Use Wi-Fi privado e ARCore Depth nos dois celulares, entre com PIN e marque os mesmos pontos A e B no chão. Mire apenas nos drones virtuais. No Cooperativo online, reúna de 2 a 6 aliados para enfrentar três ondas de bots sem fogo amigo. Agora você vê as mãos e a recarga em primeira pessoa. Ajustamos a postura dos bots ao segurar a pistola, separamos os modos no menu e arredondamos os botões.
 
 ## Notas da versão 0.3.0
 

@@ -2,6 +2,7 @@
 from pathlib import Path
 import io, json, os, re, struct, subprocess, tempfile
 import numpy as np
+from grip_points import grip, support
 from PIL import Image
 
 root = Path(__file__).resolve().parents[1]
@@ -196,9 +197,62 @@ def retarget(body, side, samples, key, direction):
             body[j,:3,:3] = rotation @ bind[j,:3,:3]
             body[j,:3,3] = target + rotation @ (bind[j,:3,3]-ankle)
 
-def frames(walk=None, direction=0):
+def armed_pose(body, take, key):
+    # Loop the last raise and first lowering around the matching armed pose.
+    sample = take[key-13] if key < 12 else take[key-12]
+    # Crossfade the two ends of the excerpt where it returns to ready.
+    blend = max(0, 1-min(key,24-key)/6)
+    sample = sample*(1-blend) + .5*(take[-13]+take[12])*blend
+    ref = take[0]
+    # Both wrists must meet at one short grip. Preserve the motion of the
+    # dominant hand relative to its shoulder and the original elbow planes.
+    delta = (sample[6]-sample[4]) - (ref[6]-ref[4])
+    barrel = body[0,:3,3] + [-.022,.54,.637] + delta * [.18,.34,.19]
+    for side,first,sign,points,anchor in [
+            ('Left',1,1,support,[51,-110,-111]),
+            ('Right',4,-1,grip,[15,-82,-139])]:
+        def idx(suffix):
+            return base.names.index(side+suffix)
+        arm,fore,hand = [idx(n) for n in ('Arm','ForeArm','Hand')]
+        def rest(i):
+            return bind[i,:3,3]
+        def set_bone(i,pos,rot):
+            body[i,:3,3] = pos
+            body[i,:3,:3] = rot @ bind[i,:3,:3]
+        def local(mm):
+            return barrel + np.array(mm)*[sign*.001,.001,.001]
+        shoulder = body[arm,:3,3]
+        wrist = local(anchor)
+        axis = unit(wrist-shoulder)
+        d = np.linalg.norm(wrist-shoulder)
+        a,b = np.linalg.norm(rest(fore)-rest(arm)),np.linalg.norm(rest(hand)-rest(fore))
+        if not abs(a-b)<d<a+b:
+            raise ValueError(f'{side} wrist out of reach: {d}')
+        along = (a*a+d*d-b*b)/(2*d)
+        upper = unit(sample[first+1]-sample[first])
+        pole = upper + [sign*.28,-.38,0]
+        elbow = shoulder + axis*along + unit(pole-axis*(pole@axis))*np.sqrt(a*a-along*along)
+        for i,j,start,end in [(arm,fore,shoulder,elbow),(fore,hand,elbow,wrist)]:
+            set_bone(i,start,rotate_between(rest(j)-rest(i),end-start))
+        # Each curve is in model space. Rotate the palm and all digits explicitly.
+        up = unit(rest(idx('HandIndex1'))-rest(idx('HandPinky1')))
+        right = unit(np.cross(up,rest(idx('HandMiddle1'))-rest(hand)))
+        palm = np.array([right,up,np.cross(right,up)])
+        palm = rotate_between(np.array([0,0,1]),local(points['Middle'][0])-wrist) @ palm
+        set_bone(hand,wrist,palm)
+        for digit,markers in points.items():
+            for n in range(3):
+                i = idx('Hand'+digit+str(n+1))
+                src,dst = map(local,markers[n:n+2])
+                rot = rotate_between(palm@(rest(i+1)-rest(i)),dst-src) @ palm
+                set_bone(i,src,rot)
+            set_bone(i+1,dst,rot)
+            set_bone(i+2,dst+rot@(rest(i+2)-rest(i+1)),rot)
+
+def frames(armed, walk=None, direction=0):
     for key, phase in enumerate(np.linspace(0,1,25)):
         body = pose(['aim_idle'],phase)
+        armed_pose(body,armed,key if key < 24 else 0)
         if walk is not None:
             for side in ('Left','Right'):
                 retarget(body,side,walk,key,direction)
@@ -252,10 +306,11 @@ if __name__=='__main__':
                         '--',str(captured)],check=True)
         with np.load(captured) as walks:
             # Left in Unity is +X before the GLB mirror.
-            actions = {'Aim':np.array(list(frames())),
-                       'Left':np.array(list(frames(walks['Quick_Walk'],1))),
-                       'Right':np.array(list(frames(walks['Casual_Walk'],-1)))}
-            patrol = {'Forward':np.array(list(frames(walks['Quick_Walk'])))}
+            armed = walks['Lower_Weapon_Look_Raise']
+            actions = {'Aim':np.array(list(frames(armed))),
+                       'Left':np.array(list(frames(armed,walks['Quick_Walk'],1))),
+                       'Right':np.array(list(frames(armed,walks['Casual_Walk'],-1)))}
+            patrol = {'Forward':np.array(list(frames(armed,walks['Quick_Walk'])))}
     path=root/'Assets/Resources/Operators.squad'
     with io.BytesIO() as output:
         def put(a,fmt='<f4'): output.write(np.asarray(a,dtype=fmt).tobytes())

@@ -527,9 +527,10 @@ public sealed partial class Arena
             Check(skin.bones.Length==78 && motion.isPlaying && skin.sharedMaterial,
                 bot.name+" rig and animation "+skin.sharedMesh.name);
             var mount = skin.transform.Find("Sidearm");
-            Check(mount && Mathf.Abs(mount.localPosition.x-.145f)<.01f &&
-                Mathf.Abs(mount.localPosition.y-skin.bones[40].localPosition.y)<.06f,
-                bot.name+" pistol follows aiming wrist");
+            Check(mount && Vector3.Distance(mount.TransformPoint(new Vector3(.015f,-.082f,-.139f)),
+                  skin.bones[40].position)<.003f,bot.name+" pistol pivots at wrist");
+            Check(Vector3.Distance(mount.TransformPoint(new Vector3(-.051f,-.110f,-.111f)),
+                  skin.bones[11].position)<.025f,bot.name+" second hand supports pistol");
         }
         Check(scouts==1,"two distinct soldier meshes");
         CheckFirstPersonGrip();

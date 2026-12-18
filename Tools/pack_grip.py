@@ -1,4 +1,5 @@
 """Bake DanlyVostok's tactical glove into pistol-local space. See README for license."""
+from grip_points import grip, support
 from pack_bots import tac, root, np, unit, rotate_between, Image, io, struct
 
 out = root / 'Assets/Resources'
@@ -12,22 +13,6 @@ up = unit(joint('Index1') - joint('Pinky1'))
 side = unit(np.cross(up, joint('Middle1')))
 frame = np.array([-side, up, np.cross(side, up)])
 elbow = frame @ (bones[tac.names.index('RightForeArm')] - wrist)
-
-# Millimetres from the barrel centre. Knuckle, two joints and tip.
-grip = {
-    'Thumb': [(-7,-51,-102),(-30,-43,-82),(-32,-38,-55),(-30,-39,-29)],
-    'Index': [(32,-46,-44),(27,-50,-10),(8,-52,5),(-10,-52,-6)],
-    'Middle': [(34,-68,-44),(20,-73,-16),(-9,-75,-14),(-27,-76,-35)],
-    'Ring': [(35,-91,-47),(20,-94,-21),(-9,-96,-21),(-26,-96,-42)],
-    'Pinky': [(30,-112,-56),(18,-114,-29),(-7,-115,-27),(-25,-115,-45)]
-}
-support = {
-    'Thumb': [(30,-58,-81),(34,-49,-51),(34,-44,-20),(31,-41,9)],
-    'Index': [(46,-74,-19),(24,-79,5),(-5,-81,6),(-29,-82,-4)],
-    'Middle': [(46,-94,-16),(23,-100,3),(-9,-101,1),(-31,-101,-10)],
-    'Ring': [(42,-114,-23),(21,-119,-3),(-9,-120,-5),(-30,-120,-18)],
-    'Pinky': [(38,-132,-33),(17,-136,-15),(-6,-136,-14),(-26,-135,-24)]
-}
 
 def bake(assist):
     # Work in right-hand space and mirror the supporting glove after skinning.

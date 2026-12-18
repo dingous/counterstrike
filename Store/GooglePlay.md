@@ -1,6 +1,11 @@
 # First Shoot AR no Google Play
 
-## Preparação da versão 0.4.0 (código 4) · 18 de dezembro de 2026
+## Versão 0.4.0 (código 4) · 18 de dezembro de 2026
+
+O [Play Console](https://play.google.com/console/) confirmou uma mudança enviada para revisão no teste fechado Alpha, com distribuição a 100% da faixa após aprovação. A versão ficou em análise com verificações rápidas em andamento. O Console confirmou o anexo de símbolos nativos, 1.815 telefones e 234 tablets compatíveis, sem perda de dispositivos na comparação. O único aviso de validação foi a ausência de arquivo de desofuscação R8/ProGuard.
+
+- E2E no Unity com áudio desativado e salas privadas online. As 158 verificações passaram, incluindo o encaixe da Glock nos dois punhos de cada soldado, recarga, duelo, partida mista, cooperativo e alinhamento presencial com profundidade simulada. Evidências locais em `Build/E2E-4`. A execução usou controladores simulados, sem medir o desempenho físico de dois aparelhos.
+- Pacote ARM64 com SDK de destino 36, assinatura conferida contra a versão 1 e validação pelo bundletool. SHA-256 `5E2B7DE6ADC9912AAE3F0824E43EC1D56DE98DAC8BD31B247693B2F956932CEA`. Os identificadores das bibliotecas nativas conferem com os símbolos em `FirstShootAR-4-symbols.zip`.
 
 A política de privacidade foi atualizada no site da Dingous com os dados trocados no Presencial Beta e a indicação de que o Cooperativo usa a conexão online. O conteúdo público conferiu com o arquivo local, SHA-256 `04B26481C1D441D2DDA55C321EBC9AC5BE102AC2CAA0E8B75060F58538CFECA4`. As [notas da versão](pt-BR.md) descrevem os novos modos e os botões arredondados.
 

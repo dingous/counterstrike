@@ -104,11 +104,11 @@ public sealed class BotView : MonoBehaviour
 
     void UpdateWeapon()
     {
-        // All clips keep the aiming wrist on the same X/Z axis. Follow its
-        // vertical movement, including before the first animation sample.
-        float y = hand.localPosition.y;
-        pistol.localPosition = new Vector3(.145f, y > 1.45f ? y-.025f : 1.585f, .285f-.025f*kick);
-        pistol.localRotation = Quaternion.Euler(-2-8*kick,-4,0);
+        // The same grip anchor as Tools/pack_bots.py. Recoil pivots around
+        // the wrist instead of translating the gun out of the hand.
+        var rotation = Quaternion.Euler(-8*kick,0,0);
+        var anchor = new Vector3(.015f,-.082f,-.139f);
+        pistol.SetLocalPositionAndRotation(hand.localPosition - rotation*anchor, rotation);
         flash.SetActive(kick>.7f);
     }
 }
