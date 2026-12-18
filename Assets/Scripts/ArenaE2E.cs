@@ -112,6 +112,32 @@ public sealed partial class Arena
         Debug.Log("[E2E] OK " + label);
     }
 
+    void CheckFirstPersonGrip()
+    {
+        var hand = weapon.Find("FiringHand");
+        var support = weapon.Find("SupportHand");
+        var magazine = weapon.Find("SpareMagazine");
+        Check(weapon.GetChild(0).name == "Flash" && hand && support && magazine,
+            "first-person rig preserves muzzle");
+        foreach (var part in new[] { hand, support, magazine })
+        {
+            var material = part.GetComponent<MeshRenderer>().sharedMaterial;
+            Check(part.GetComponent<MeshFilter>().sharedMesh.vertexCount > 0 &&
+                  material && material.mainTexture && material.shader.isSupported,
+                part.name + " mesh and fabric loaded");
+        }
+        Actors.AnimateWeapon(weapon, 0, .45f, view.Cam);
+        Check(magazine.gameObject.activeInHierarchy && support.localPosition.y < -.1f,
+            "support follows magazine during exchange");
+        Actors.AnimateWeapon(weapon, 0, 0, view.Cam, dual: true);
+        Check(!support.gameObject.activeSelf && !magazine.gameObject.activeSelf,
+            "dual grip cancels exchange and hides support");
+        Actors.AnimateWeapon(weapon, 0, 0, view.Cam, reduced: reduceMotion);
+        Check(support.gameObject.activeInHierarchy && support.localPosition.sqrMagnitude < 1e-8f &&
+              Quaternion.Angle(support.localRotation, Quaternion.identity) < .01f,
+            "single grip restores support pose");
+    }
+
     void CaptureBots()
     {
         Check(SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null,"graphics device available");
@@ -506,6 +532,7 @@ public sealed partial class Arena
                 bot.name+" pistol follows aiming wrist");
         }
         Check(scouts==1,"two distinct soldier meshes");
+        CheckFirstPersonGrip();
         CaptureBots();
         var cam = view.Cam.transform;
         cam.rotation = Quaternion.Euler(-60,0,0);

@@ -44,7 +44,7 @@ public sealed class FirstPersonGrip : MonoBehaviour
 
         float release = Ease(.04f,.27f,phase) - Ease(.72f,.96f,phase);
         float travel = Ease(.24f,.43f,phase) - Ease(.46f,.70f,phase);
-        float distance = travel * (reduced ? .055f : .158f);
+        float distance = travel * (reduced ? .055f : .117f);
         var axis = Quaternion.Euler(14,0,0);
         var slide = axis * Vector3.down * distance;
         bool visible = distance > .001f;
@@ -58,7 +58,7 @@ public sealed class FirstPersonGrip : MonoBehaviour
         float arc = 4 * release * (1-release);
         var turn = Quaternion.Euler(12*release, -9*release, -14*arc);
         var pivot = new Vector3(0,-.10f,-.02f);
-        var offset = new Vector3(-.047f*arc, -.075f*release, -.037f*release);
+        var offset = new Vector3(-.047f*arc, -.060f*release, -.033f*release);
         support.SetLocalPositionAndRotation(pivot - turn*pivot + offset + slide, turn);
     }
 }

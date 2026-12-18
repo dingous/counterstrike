@@ -178,9 +178,10 @@ public static class Actors
             float width = Mathf.Clamp(1.45f / Mathf.Max(.01f, Mathf.Abs(projection.m00)), .56f, 1f);
             float breath = reduced ? 0 : .0016f * Mathf.Sin(Time.time * 2.2f) * (1-dip);
             float tilt = dip * (reduced ? .24f : 1f);
-            position.z = .295f + .119f * vertical - .018f * kick;
-            position.y = -.105f / vertical + breath + .012f * tilt;
-            position.x = dual ? .115f * width + .018f * tilt : .084f * width - .022f * tilt;
+            // Raise and extend during the exchange so the magazine stays in frame.
+            position.z = .295f + .119f * vertical - .018f * kick + .058f * tilt;
+            position.y = -.105f / vertical + breath + .054f * tilt;
+            position.x = dual ? .115f * width + .018f * tilt : .084f * width + .012f * tilt;
             pitch = -4 - 10 * kick - 12 * tilt;
             yaw = -6 - (dual ? 3 : 12) * tilt;
             roll = (dual ? 12 : -29) * tilt;
