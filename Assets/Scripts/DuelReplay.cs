@@ -91,6 +91,7 @@ public sealed partial class Arena
         game = next;
         input = new Command { seq = lan != null ? input.seq : 1 };
         kick = marker = hurt = nextSync = nextFire = hits = taken = 0;
+        ClearDamageNumbers();
         hitText = damageText = null;
         hp = 100;
         deathStart = -100;

@@ -12,6 +12,8 @@ public class Pilot
     public const float EyeHeight = 1.64f;
     public int id, station, hp = 100, ammo = 17, score, hits, shots;
     public int taken, attacker, loss, victim, dealt, remaining, life;
+    // The host increments life on respawn. Include the current death immediately.
+    public int Deaths => life + (hp <= 0 ? 1 : 0);
     public float reload, respawn;
     public Vector3 pos;
     [NonSerialized] public float seen, cooldown;

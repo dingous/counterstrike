@@ -10,6 +10,55 @@ public sealed partial class Arena
     readonly EcoView ecoView = new EcoView();
     float fireFeedbackUntil;
     string attackSide;
+    const float DamageDuration = .78f;
+    // Four independent slots cover consecutive shots at the 220 ms fire interval.
+    readonly (string text, float start)[] damageNumbers = new (string, float)[4];
+    int nextDamage;
+
+    void ClearDamageNumbers()
+    {
+        System.Array.Clear(damageNumbers, 0, damageNumbers.Length);
+        nextDamage = 0;
+    }
+
+    void ShowDamageNumber(int amount)
+    {
+        if (amount <= 0) return;
+        float now = Time.unscaledTime;
+        int last = (nextDamage + damageNumbers.Length - 1) % damageNumbers.Length;
+        if (now - damageNumbers[last].start >= DamageDuration) nextDamage = 0;
+        damageNumbers[nextDamage] = (amount.ToString(), now);
+        nextDamage = (nextDamage + 1) % damageNumbers.Length;
+    }
+
+    void DrawDamageNumbers(Vector2 center, bool result)
+    {
+        if (Event.current.type != EventType.Repaint) return;
+        float now = Time.unscaledTime;
+        float stroke = Mathf.Max(1, Mathf.Round(2 * scale));
+        for (int i = 0; i < damageNumbers.Length; i++)
+        {
+            var entry = damageNumbers[i];
+            float age = now - entry.start;
+            if (entry.text == null || age >= DamageDuration) continue;
+            float alpha = 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.24f, DamageDuration, age));
+            float side = i % 2 == 0 ? 1 : -1;
+            float dx = result ? 214 : 60 + 64 * (i / 2);
+            float dy = result ? -158 + 50 * (i / 2) : -23 - (reduceMotion ? 0 : 17 * age / DamageDuration);
+            var box = new Rect(0, 0, 68 * scale, 48 * scale);
+            box.center = center + new Vector2(side * dx, dy) * scale;
+            var outline = new Color(0, 0, 0, alpha);
+            for (int x = -1; x <= 1; x++)
+            for (int y = -1; y <= 1; y++)
+            {
+                if (x == 0 && y == 0) continue;
+                var edge = box;
+                edge.position += new Vector2(x, y) * stroke;
+                Caption(edge, entry.text, 34, outline);
+            }
+            Caption(box, entry.text, 34, new Color(1, 1, 1, alpha));
+        }
+    }
 
     // Use the known virtual attacker when the damage is received. Do not
     // track it afterwards, or expose the position of an occluded opponent.
@@ -80,13 +129,32 @@ public sealed partial class Arena
         else if (Button(layout.Center(438,60,164),"VOLTAR AO MENU",Color.white,Dark)) Leave();
     }
 
+    void DrawPersonalScore(Rect box, Pilot player, string detail = null)
+    {
+        Panel(box, Dark);
+        float row = detail == null ? box.height : box.height * .55f;
+        float half = box.width * .5f;
+        Caption(new Rect(box.x,box.y,half,row), $"KILLS  {player.score}", 19, Cyan);
+        Caption(new Rect(box.center.x,box.y,half,row), $"DEATHS  {player.Deaths}", 19, Red);
+        if (detail != null)
+            Caption(new Rect(box.x,box.y+row,box.width,box.height-row), detail, 15, Color.white);
+    }
+
     void OnGUI()
     {
         if (game?.eco == null) ecoView.Clear();
         if (Menu.Options) { DrawOptions(); return; }
         var layout = new CombatLayout(Screen.safeArea, Screen.height, leftHand);
-        float s = scale = layout.Scale;
-        if (s <= 0) return;
+        scale = layout.Scale;
+        if (scale <= 0) return;
+        DrawHud(layout);
+        if (game != null && game.Over && !reviewing)
+            DrawDamageNumbers(layout.Safe.center, true);
+    }
+
+    void DrawHud(CombatLayout layout)
+    {
+        float s = layout.Scale;
         if (DrawSpatial(layout)) return;
         if (exploring) { DrawLoot(layout); return; }
         if (game == null && online == null)
@@ -121,6 +189,12 @@ public sealed partial class Arena
         {
             Leave();
             return;
+        }
+        if (me != null && (dying || game.Over))
+        {
+            var summary = layout.Score;
+            summary.height = 36*s;
+            DrawPersonalScore(summary, me);
         }
         if (game.duel && !dying && DrawDuelOverlay(layout)) return;
         var eco = game.eco;
@@ -186,6 +260,8 @@ public sealed partial class Arena
             ecoView.leftHand = leftHand;
             ecoView.depth = game.cover?.UsesDepth == true ? view.Room : null;
             ecoView.Draw(eco,view.Cam,ecoTransmitter,actors,layout.Safe);
+            score = new Rect(score.x, score.yMax + 5*s, score.width, 34*s);
+            DrawPersonalScore(score, me);
         }
         else
         {
@@ -197,13 +273,12 @@ public sealed partial class Arena
                 (game.players[0]==me ? game.players[1] : game.players[0]).sight==2;
             Caption(new Rect(info.x,info.center.y,info.width,info.height/2),
                 protectedDrone ? "SEU DRONE TEM COBERTURA" : game.spatial ? "PRESENCIAL   •   BETA" :
-                coop != null ? "ALIADOS   •   SEM FOGO AMIGO" :
+                coop != null ? $"MORTES DA EQUIPE  {coop.losses}/{Coop.MaxLosses}" :
                 online != null || lan != null ? "ARENA VIRTUAL" : view.Room.FloorStatus,15,Color.white);
-            Panel(score,Dark);
             if (coop != null)
-                Caption(score,$"ONDA  {coop.wave}/{Coop.Waves}    •    BOTS  {coop.kills}/{Coop.Goal}\nMORTES DA EQUIPE  {coop.losses}/{Coop.MaxLosses}",17,Color.white);
+                DrawPersonalScore(score, me, $"ONDA {coop.wave}/{Coop.Waves}  •  BOTS {coop.kills}/{Coop.Goal}");
             else
-                Caption(score,$"BAIXAS   {me.score} / 5     •     {game.players.Count} EM JOGO",18,Color.white);
+                DrawPersonalScore(score, me, $"META  5    •    {game.players.Count} EM JOGO");
         }
         DrawLaser(layout.Laser, x, y, s);
         if (game.players.Count == 1)
@@ -280,6 +355,7 @@ public sealed partial class Arena
             Panel(bar,reticle,1);
         }
         Panel(new Rect(x-2*s,y-2*s,4*s,4*s),reticle,2);
+        DrawDamageNumbers(new Vector2(x,y), false);
         if (marker>0)
         {
             var banner = Center(412,40,64);

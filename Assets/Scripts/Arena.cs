@@ -192,6 +192,7 @@ public sealed partial class Arena : MonoBehaviour
         if (mode==17) game.coop = new Coop();
         input = new Command();
         kick = marker = hurt = nextSync = nextFire = hits = taken = 0;
+        ClearDamageNumbers();
         deathStart = -100;
         hitText = damageText = null;
         hp = 100;
@@ -412,6 +413,7 @@ public sealed partial class Arena : MonoBehaviour
         hurt = Mathf.Max(0, hurt - Time.deltaTime);
         if (me.hits > hits)
         {
+            ShowDamageNumber(me.dealt);
             marker = me.remaining == 0 ? 1.3f : .7f;
             hitText = me.remaining == 0 ? $"VOCÊ ELIMINOU {Pilot.Label(me.victim)}"
                 : $"ACERTO EM {Pilot.Label(me.victim)}    −{me.dealt}    •    {me.remaining} DE VIDA";
@@ -431,6 +433,7 @@ public sealed partial class Arena : MonoBehaviour
         {
             defeat.Stop();
             hurt = marker = 0;
+            ClearDamageNumbers();
         }
         hits = me.hits;
         taken = me.taken;
