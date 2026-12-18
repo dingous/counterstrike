@@ -414,7 +414,7 @@ public sealed partial class Arena : MonoBehaviour
         hp = me.hp;
         bool active = ready && !game.Over && game.coop?.waiting!=true;
         weapon.gameObject.SetActive(active && hp > 0);
-        if (!Dual) Actors.AnimateWeapon(weapon, kick, me.reload > 0 ? 1 - me.reload / 1.4f : 0, cam);
+        if (!Dual) Actors.AnimateWeapon(weapon, kick, me.reload > 0 ? 1 - me.reload / 1.4f : 0, cam, reduced: reduceMotion);
         gone.Clear();
         foreach (var id in actors.Keys)
             if (game.Find(id) == null || id == me.id) gone.Add(id);

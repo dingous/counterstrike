@@ -121,3 +121,9 @@ Em Windows, para uma execução autorizada, inicie o editor em baixa prioridade 
 ## Verificação por modo
 
 Consulte o [prompt de revisão e acabamento](SUPER_PROMPT.md). A opção de ambiente `FSAR_PRIVATE_ONLINE=1` acrescenta ao E2E os cenários de duelo, PvP, híbrido e cooperativo em salas privadas no serviço Dingous. Essas partidas usam dois clientes do jogo e uma tentativa de entrada extra no duelo. Por padrão o teste não usa o servidor público.
+
+## Empunhadura em primeira pessoa
+
+O [superprompt de primeira pessoa](SUPER_PROMPT_PRIMEIRA_PESSOA.md) descreve a direção visual e os critérios de revisão. As luvas e mangas são adaptações do [Military tactical suit](https://sketchfab.com/3d-models/military-tactical-suit-lowpolygameready-ef698ce36b1545a78ce592dd3db4c7ed) de DanlyVostok, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Mantivemos o GLB original em `Originals/Bots/soldier_tac.glb`. A Glock continua usando o FBX do Meshy.
+
+Para regenerar os recursos, use `python Tools/pack_grip.py` com NumPy e Pillow. O script extrai a luva direita e a manga, ajusta as falanges ao cabo, espelha a pose de apoio, recorta o atlas do traje e cria um carregador visual simplificado. O Unity importa cada arquivo `.grip` como uma malha. As articulações dos dedos ficam fixas em cada pose. A animação move o conjunto, a mão de apoio e o carregador pelo tempo de recarga da partida.

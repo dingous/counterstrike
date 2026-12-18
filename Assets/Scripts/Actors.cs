@@ -106,9 +106,11 @@ public static class Actors
         return root;
     }
 
-    public static Transform Weapon(Camera cam)
+    public static Transform Weapon(Camera cam, bool left = false)
     {
-        return Sidearm(cam.transform);
+        var root = Sidearm(cam.transform);
+        root.gameObject.AddComponent<FirstPersonGrip>().Equip(left);
+        return root;
     }
 
     public static Transform Sidearm(Transform parent)
@@ -160,22 +162,32 @@ public static class Actors
                               - mount.localRotation * (bounds.center * scale);
     }
 
-    public static void AnimateWeapon(Transform weapon, float kick, float reload, Camera camera = null)
+    public static void AnimateWeapon(Transform weapon, float kick, float reload, Camera camera = null,
+                                     bool dual = false, bool reduced = false)
     {
         float dip = Mathf.Sin(Mathf.PI * Mathf.Clamp01(reload));
         kick = Mathf.Clamp01(kick);
         var position = new Vector3(.073f - .041f * dip,
             -.085f - .042f * dip, .348f - .022f * kick);
-        if (camera && camera.pixelWidth < camera.pixelHeight)
+        float pitch = -4 - 11 * kick - 22 * dip, yaw = -5 - 16 * dip, roll = -32 * dip;
+        if (camera && weapon.TryGetComponent<FirstPersonGrip>(out var grip))
         {
-            // Bring both hands inward on narrow lenses without scaling the model.
+            // Reserve space for the wrist on narrow vertical fields of view.
             var projection = camera.projectionMatrix;
-            position.x *= Mathf.Clamp(1.35f / Mathf.Max(.01f, Mathf.Abs(projection.m00)), .48f, .9f);
-            position.y -= .03f;
-            position.z += .02f;
+            float vertical = Mathf.Clamp(Mathf.Abs(projection.m11), .85f, 3f);
+            float width = Mathf.Clamp(1.45f / Mathf.Max(.01f, Mathf.Abs(projection.m00)), .56f, 1f);
+            float breath = reduced ? 0 : .0016f * Mathf.Sin(Time.time * 2.2f) * (1-dip);
+            float tilt = dip * (reduced ? .24f : 1f);
+            position.z = .295f + .119f * vertical - .018f * kick;
+            position.y = -.105f / vertical + breath + .012f * tilt;
+            position.x = dual ? .115f * width + .018f * tilt : .084f * width - .022f * tilt;
+            pitch = -4 - 10 * kick - 12 * tilt;
+            yaw = -6 - (dual ? 3 : 12) * tilt;
+            roll = (dual ? 12 : -29) * tilt;
+            grip.Pose(reload, dual, reduced);
         }
         weapon.localPosition = position;
-        weapon.localRotation = Quaternion.Euler(-4 - 11 * kick - 22 * dip, -5 - 16 * dip, -32 * dip);
+        weapon.localRotation = Quaternion.Euler(pitch, yaw, roll);
         var flashObject = weapon.GetChild(0).gameObject;
         if (flashObject.activeSelf != (kick > .72f)) flashObject.SetActive(kick > .72f);
     }

@@ -8,3 +8,4 @@
 *.mat text eol=lf
 *.glb binary
 *.squad binary
+*.grip binary

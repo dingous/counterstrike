@@ -150,8 +150,8 @@ public sealed partial class Arena
             float reload = game?.Find(game.you)?.reload ?? 0;
             float dip = reload > 0 ? 1 - reload / 1.4f : 0;
             bool left = !preview && LeftShot;
-            Actors.AnimateWeapon(weapon, left || preview ? 0 : kick, dip, view.Cam);
-            Actors.AnimateWeapon(offhand, left ? kick : 0, dip, view.Cam);
+            Actors.AnimateWeapon(weapon, left || preview ? 0 : kick, dip, view.Cam, true, reduceMotion);
+            Actors.AnimateWeapon(offhand, left ? kick : 0, dip, view.Cam, true, reduceMotion);
             var position = offhand.localPosition;
             var rotation = offhand.localRotation;
             offhand.localPosition = new Vector3(-position.x, position.y, position.z);
@@ -247,7 +247,7 @@ public sealed partial class Arena
         if (!Button(action,"PEGAR  •  GLOCK 17",Cyan,Dark)) return;
 #if UNITY_ANDROID && !UNITY_EDITOR
         if (!CanCollect || !FollowSurface(selected)) return;
-        if (!offhand) offhand = Actors.Sidearm(view.Cam.transform);
+        if (!offhand) offhand = Actors.Weapon(view.Cam, true);
         Dual = true;
         effects.Pickup();
         HidePickups();
